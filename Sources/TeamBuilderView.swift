@@ -195,16 +195,34 @@ struct TeamBuilderView: View {
         .dblCard()
     }
 
+    static func formatBonus(_ value: Double) -> String {
+        if value.rounded() == value { return "\(Int(value))%" }
+        return String(format: "%.1f%%", value)
+    }
+
     private func autoBreakdownCard(_ result: AutoBuildResult) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Dernière sélection auto").font(.headline)
-            ForEach(result.notes, id: \.self) { note in
-                Text("• " + note).font(.caption)
+            HStack(spacing: 6) {
+                ForEach(Array(members.enumerated()), id: \.offset) { pair in
+                    CharacterPortraitView(character: pair.element, size: 36)
+                }
+            }
+            Text("Bonus de Capacité : \(Self.formatBonus(result.proof.abilityBonus)) · Synergie \(result.proof.synergyScore)/100 · Tag Core \(result.proof.coreTag)")
+                .font(.caption.weight(.semibold))
+            Text(result.proof.leaderReason).font(.caption)
+            ForEach(Array(result.proof.slotReasons.enumerated()), id: \.offset) { pair in
+                Text("• " + pair.element).font(.caption)
+            }
+            Text(result.proof.coreColorLine).font(.caption)
+            Text(result.proof.hpBenchLine).font(.caption)
+            ForEach(Array(result.proof.zenkaiLines.enumerated()), id: \.offset) { pair in
+                Text("• " + pair.element).font(.caption)
             }
             if !result.equipNotes.isEmpty {
                 Text("Équipements").font(.caption.weight(.semibold)).foregroundColor(.secondary)
-                ForEach(result.equipNotes, id: \.self) { note in
-                    Text("• " + note).font(.caption2).foregroundColor(.secondary)
+                ForEach(Array(result.equipNotes.enumerated()), id: \.offset) { pair in
+                    Text("• " + pair.element).font(.caption2).foregroundColor(.secondary)
                 }
             }
         }
@@ -241,7 +259,15 @@ struct TeamBuilderView: View {
                                              usedBox: false,
                                              fallbackNote: nil,
                                              analysis: analysis,
-                                             equipNotes: packed.notes)
+                                             equipNotes: packed.notes,
+                                             proof: AutoBuildProof(abilityBonus: analysis.abilityBonus,
+                                                                   synergyScore: analysis.synergyScore,
+                                                                   coreTag: "équipe actuelle",
+                                                                   leaderReason: "Équipements recalculés sans changer les personnages.",
+                                                                   slotReasons: [],
+                                                                   zenkaiLines: [],
+                                                                   hpBenchLine: "",
+                                                                   coreColorLine: ""))
         }
     }
 
@@ -264,6 +290,11 @@ struct TeamBuilderView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
+                        HStack(spacing: -8) {
+                            ForEach(Array(members.prefix(6).enumerated()), id: \.offset) { pair in
+                                CharacterPortraitView(character: pair.element, size: 22)
+                            }
+                        }
                         Text(team?.name ?? "Équipe")
                             .font(.title3.bold())
                             .foregroundColor(.white)
@@ -404,7 +435,7 @@ struct TeamBuilderView: View {
                     .padding(.top, 6)
                 } label: {
                     HStack(spacing: 8) {
-                        Circle().fill(b.character.element.color).frame(width: 12, height: 12)
+                        CharacterPortraitView(character: b.character, size: 28)
                         if b.isLeader {
                             Image(systemName: "crown.fill").foregroundColor(DBLTheme.leader).font(.caption)
                         }
@@ -523,14 +554,7 @@ struct SlotCard: View {
                 }
             }
             if let c = character {
-                ZStack {
-                    Circle()
-                        .fill(c.element.color.opacity(0.25))
-                        .frame(width: 44, height: 44)
-                    Text(c.element.shortName)
-                        .font(.caption.bold())
-                        .foregroundColor(c.element.color)
-                }
+                CharacterPortraitView(character: c, size: 52)
                 Text(c.name)
                     .font(.caption.weight(.semibold))
                     .multilineTextAlignment(.center)
@@ -797,12 +821,7 @@ struct QuickHUDView: View {
                     .foregroundColor(DBLTheme.leader)
             }
             if let c = c {
-                Text(c.element.shortName)
-                    .font(.caption.bold())
-                    .foregroundColor(.black)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(c.element.color))
+                CharacterPortraitView(character: c, size: 40)
                 Text(c.name)
                     .font(.caption.weight(.bold))
                     .multilineTextAlignment(.center)
@@ -941,7 +960,7 @@ struct MyBoxView: View {
                 }
                 ForEach(list) { c in
                     HStack {
-                        Circle().fill(c.element.color).frame(width: 12, height: 12)
+                        CharacterPortraitView(character: c, size: 36)
                         VStack(alignment: .leading) {
                             Text(c.name).font(.subheadline)
                             Text("\(c.rarity.shortName) · \(c.element.shortName) · \(c.code)")

@@ -343,7 +343,7 @@ struct BoxScannerView: View {
                             HStack {
                                 Image(systemName: selectedIDs.contains(c.id) ? "checkmark.circle.fill" : "circle")
                                     .foregroundColor(selectedIDs.contains(c.id) ? .green : .secondary)
-                                Circle().fill(c.element.color).frame(width: 10, height: 10)
+                                CharacterPortraitView(character: c, size: 36)
                                 VStack(alignment: .leading) {
                                     Text(c.name).font(.subheadline).foregroundColor(.white)
                                     Text("\(c.rarity.shortName) · \(c.element.shortName) · \(c.code)")

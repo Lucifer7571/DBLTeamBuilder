@@ -69,6 +69,7 @@ struct AssignableEquip: Identifiable, Hashable {
     var requiredCharacterIDs: [String]
     var requiredStyles: [BattleStyle]
     var source: String
+    var imageURL: String?
 
     var conditionSummary: String {
         var parts: [String] = []
@@ -134,7 +135,7 @@ enum EquipmentCatalog {
         AssignableEquip(id: id, name: name, rank: rank, focus: focus,
                         requiredTags: tags, requiredElements: elements,
                         requiredRarities: rarities, requiredCharacterIDs: characters,
-                        requiredStyles: styles, source: "Catalogue intégré")
+                        requiredStyles: styles, source: "Catalogue intégré", imageURL: nil)
     }
 
     static func canEquip(_ equip: AssignableEquip, character: DBLCharacter) -> Bool {
@@ -191,7 +192,8 @@ enum EquipmentCatalog {
                 requiredRarities: [],
                 requiredCharacterIDs: [],
                 requiredStyles: [],
-                source: "dblegends.net"
+                source: "dblegends.net",
+                imageURL: net.imageURL
             ))
         }
         return items
@@ -219,12 +221,16 @@ enum EquipmentCatalog {
                           cache: DBLegendsCache?) -> [AssignableEquip] {
         let pool = compatible(for: character, cache: cache)
         let ranked = pool.sorted { lhs, rhs in
-            score(lhs, character: character, slot: slot) > score(rhs, character: character, slot: slot)
+            let ls = score(lhs, character: character, slot: slot)
+            let rs = score(rhs, character: character, slot: slot)
+            if ls != rs { return ls > rs }
+            return lhs.id < rhs.id
         }
         var picked: [AssignableEquip] = []
         var used = Set<String>()
         for item in ranked {
             guard !used.contains(item.id) else { continue }
+            guard item.id.hasPrefix("net-") || canEquip(item, character: character) else { continue }
             picked.append(item)
             used.insert(item.id)
             if picked.count == SavedTeam.equipSlotCount { break }
@@ -233,29 +239,41 @@ enum EquipmentCatalog {
     }
 
     static func score(_ equip: AssignableEquip, character: DBLCharacter, slot: Int) -> Double {
+        // Priorité 1 : Unique dédié au personnage, puis Unique / Platinum / Awakened.
         var value = equip.rank.score
-        let isBench = slot >= 3
-        let wantsHP = isBench || character.style == .defense || character.style == .support || character.isHPBench
-        switch equip.focus {
-        case .health:
-            value += wantsHP ? 18 : 6
-        case .strike:
-            value += character.style == .melee ? 16 : 6
-        case .blast:
-            value += character.style == .ranged ? 16 : 6
-        case .defense:
-            value += (character.style == .defense || isBench) ? 14 : 7
-        case .critical:
-            value += isBench ? 4 : 10
-        case .special:
-            value += isBench ? 3 : 12
-        case .mixed:
-            value += 9
+        if !equip.requiredCharacterIDs.isEmpty && equip.requiredCharacterIDs.contains(character.id) {
+            value += 50
         }
-        if !equip.requiredCharacterIDs.isEmpty { value += 12 }
-        if !equip.requiredTags.isEmpty { value += 6 }
-        if equip.source == "dblegends.net" { value += 4 }
-        if slot < 3 && (equip.focus == .strike || equip.focus == .blast || equip.focus == .special) { value += 4 }
+        switch equip.rank {
+        case .unique: value += 18
+        case .platinum, .awakened: value += 12
+        case .gold: value += 4
+        case .other: break
+        }
+
+        // Priorité 2 : adéquation au style de combat + bonus PV / offense / spéciale.
+        let isBench = slot >= 3
+        switch character.style {
+        case .melee:
+            if equip.focus == .strike { value += 22 }
+            if equip.focus == .special { value += 14 }
+            if equip.focus == .critical { value += 10 }
+        case .ranged:
+            if equip.focus == .blast { value += 22 }
+            if equip.focus == .special { value += 14 }
+            if equip.focus == .critical { value += 10 }
+        case .defense:
+            if equip.focus == .defense { value += 20 }
+            if equip.focus == .health { value += 16 }
+        case .support:
+            if equip.focus == .health { value += 20 }
+            if equip.focus == .defense { value += 12 }
+        }
+        if isBench && equip.focus == .health { value += 10 }
+        if !isBench && (equip.focus == .strike || equip.focus == .blast) { value += 6 }
+        if equip.focus == .mixed { value += 8 }
+        if !equip.requiredTags.isEmpty { value += 5 }
+        if equip.source == "dblegends.net" { value += 3 }
         return value
     }
 }

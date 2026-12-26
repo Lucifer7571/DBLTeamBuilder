@@ -68,7 +68,7 @@ struct AutoSelectSheet: View {
                         } label: {
                             if let id = anchorID, let c = store.character(id: id) {
                                 HStack {
-                                    Circle().fill(c.element.color).frame(width: 10, height: 10)
+                                    CharacterPortraitView(character: c, size: 32)
                                     Text(c.name).foregroundColor(.white)
                                     Spacer()
                                     Text("Changer").font(.caption).foregroundColor(DBLTheme.accent)
@@ -108,15 +108,24 @@ struct AutoSelectSheet: View {
                 }
 
                 if let result = lastResult {
-                    Section("Pourquoi ces choix") {
-                        ForEach(result.notes, id: \.self) { note in
-                            Text(note).font(.caption)
+                    Section("Preuve de synergie") {
+                        Text("Bonus de Capacité : \(result.proof.abilityBonus == result.proof.abilityBonus.rounded() ? "\(Int(result.proof.abilityBonus))%" : String(format: "%.1f%%", result.proof.abilityBonus)) · Synergie \(result.proof.synergyScore)/100")
+                            .font(.caption.weight(.semibold))
+                        Text("Tag Core : \(result.proof.coreTag)").font(.caption)
+                        Text(result.proof.leaderReason).font(.caption)
+                        ForEach(Array(result.proof.slotReasons.enumerated()), id: \.offset) { pair in
+                            Text(pair.element).font(.caption)
+                        }
+                        Text(result.proof.coreColorLine).font(.caption)
+                        Text(result.proof.hpBenchLine).font(.caption)
+                        ForEach(Array(result.proof.zenkaiLines.enumerated()), id: \.offset) { pair in
+                            Text(pair.element).font(.caption)
                         }
                     }
                     if !result.equipNotes.isEmpty {
                         Section("Équipements choisis") {
-                            ForEach(result.equipNotes, id: \.self) { note in
-                                Text(note).font(.caption)
+                            ForEach(Array(result.equipNotes.enumerated()), id: \.offset) { pair in
+                                Text(pair.element).font(.caption)
                             }
                         }
                     }
@@ -186,7 +195,7 @@ struct AnchorPickerView: View {
                     dismiss()
                 } label: {
                     HStack {
-                        Circle().fill(c.element.color).frame(width: 10, height: 10)
+                        CharacterPortraitView(character: c, size: 36)
                         VStack(alignment: .leading) {
                             Text(c.name).foregroundColor(.white)
                             Text("\(c.rarity.shortName) · \(c.element.shortName)").font(.caption).foregroundColor(.secondary)
@@ -248,6 +257,7 @@ struct EquipmentSlotSheet: View {
                                     if id.isEmpty {
                                         Text("Vide").foregroundColor(.secondary)
                                     } else if let item = EquipmentCatalog.item(id: id, cache: netService.cache) {
+                                        EquipmentIconView(imageURL: item.imageURL, size: 28)
                                         VStack(alignment: .trailing, spacing: 2) {
                                             Text(item.name).foregroundColor(.white).multilineTextAlignment(.trailing)
                                             Text("\(item.rank.label) · \(item.focus.label)")
@@ -326,12 +336,15 @@ struct EquipPickerList: View {
                         store.setEquip(item.id, at: slot, equipIndex: equipIndex)
                         dismiss()
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name).foregroundColor(.white)
-                            Text("\(item.rank.label) · \(item.focus.label) · \(item.conditionSummary)")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                            Text(item.source).font(.caption2).foregroundColor(.secondary)
+                        HStack(spacing: 8) {
+                            EquipmentIconView(imageURL: item.imageURL, size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name).foregroundColor(.white)
+                                Text("\(item.rank.label) · \(item.focus.label) · \(item.conditionSummary)")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                Text(item.source).font(.caption2).foregroundColor(.secondary)
+                            }
                         }
                     }
                 }

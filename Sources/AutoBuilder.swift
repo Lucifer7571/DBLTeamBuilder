@@ -19,9 +19,9 @@ enum AutoBuildMode: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .bestTeam: return "Évalue les tags et construit l'équipe au plus haut score de synergie."
-        case .aroundCharacter: return "Tu choisis 1 perso ; l'app complète les 5 coéquipiers."
-        case .byTag: return "Construit la meilleure équipe de 6 autour d'un tag."
+        case .bestTeam: return "Optimisation déterministe : chaque équipe candidate est notée par le moteur de synergie."
+        case .aroundCharacter: return "Tu choisis 1 perso ; l'app complète les 5 coéquipiers selon les règles DBL."
+        case .byTag: return "Construit la meilleure équipe de 6 autour d'un tag, sans tirage aléatoire."
         }
     }
 }
@@ -35,6 +35,17 @@ struct AutoBuildRequest {
     var tag: String?
 }
 
+struct AutoBuildProof {
+    var abilityBonus: Double
+    var synergyScore: Int
+    var coreTag: String
+    var leaderReason: String
+    var slotReasons: [String]
+    var zenkaiLines: [String]
+    var hpBenchLine: String
+    var coreColorLine: String
+}
+
 struct AutoBuildResult {
     var memberIds: [String]
     var slotEquips: [[String]]
@@ -43,9 +54,10 @@ struct AutoBuildResult {
     var fallbackNote: String?
     var analysis: TeamAnalysis
     var equipNotes: [String]
+    var proof: AutoBuildProof
 }
 
-// MARK: - Moteur
+// MARK: - Moteur déterministe
 
 enum AutoBuilder {
 
@@ -69,56 +81,71 @@ enum AutoBuilder {
                       store: CharacterStore,
                       cache: DBLegendsCache?) -> AutoBuildResult? {
         let resolved = resolvePool(store: store, preferBox: request.preferBox)
-        let pool = unique(resolved.pool)
+        let pool = unique(resolved.pool).sorted { $0.id < $1.id }
         guard pool.count >= SavedTeam.slotCount else { return nil }
 
-        let chosen: [DBLCharacter]
+        let locked: DBLCharacter?
+        let forcedTag: String?
         switch request.mode {
         case .bestTeam:
-            chosen = bestTeam(from: pool)
+            locked = nil
+            forcedTag = nil
         case .aroundCharacter:
-            guard let anchorID = request.anchorID, let anchor = pool.first(where: { $0.id == anchorID })
-                    ?? store.character(id: anchorID) else { return nil }
-            var working = pool
-            if !working.contains(where: { $0.id == anchor.id }) { working.append(anchor) }
-            chosen = around(anchor: anchor, from: working)
+            guard let anchorID = request.anchorID,
+                  let anchor = pool.first(where: { $0.id == anchorID }) ?? store.character(id: anchorID) else { return nil }
+            locked = anchor
+            forcedTag = nil
         case .byTag:
             let tag = (request.tag ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !tag.isEmpty else { return nil }
-            chosen = team(forTag: tag, from: pool)
+            locked = nil
+            forcedTag = tag
         }
 
-        guard chosen.count == SavedTeam.slotCount else { return nil }
-        let slotted = assignSlots(chosen)
-        let members: [DBLCharacter?] = slotted.map { $0 }
-        let analysis = SynergyEngine.analyze(slots: members)
+        var working = pool
+        if let locked = locked, !working.contains(where: { $0.id == locked.id }) {
+            working.append(locked)
+        }
+
+        guard let best = optimize(pool: working, locked: locked, forcedTag: forcedTag) else { return nil }
+        let analysis = SynergyEngine.analyze(slots: best.slots.map { $0 })
 
         var slotEquips = SavedTeam.normalizedEquips([])
         var equipNotes: [String] = []
         if request.includeEquipment {
             for slot in 0..<SavedTeam.slotCount {
                 if request.coreOnlyEquipment && slot >= 3 { continue }
-                let picks = EquipmentCatalog.pickThree(for: slotted[slot], slot: slot, cache: cache)
-                slotEquips[slot] = picks.map(\.id) + Array(repeating: "", count: max(0, SavedTeam.equipSlotCount - picks.count))
+                let picks = EquipmentCatalog.pickThree(for: best.slots[slot], slot: slot, cache: cache)
+                var ids = picks.map(\.id)
+                while ids.count < SavedTeam.equipSlotCount { ids.append("") }
+                slotEquips[slot] = ids
                 if picks.isEmpty {
-                    equipNotes.append("Slot \(slot + 1) · \(slotted[slot].name) : aucun équipement compatible.")
+                    equipNotes.append("Slot \(slot + 1) · \(best.slots[slot].name) : aucun équipement compatible.")
                 } else {
                     let names = picks.map { "\($0.name) (\($0.rank.label), \($0.focus.label))" }.joined(separator: " · ")
-                    equipNotes.append("Slot \(slot + 1) · \(slotted[slot].name) : \(names)")
+                    equipNotes.append("Slot \(slot + 1) · \(best.slots[slot].name) : \(names)")
                 }
             }
         }
 
-        var notes = breakdown(slots: slotted, analysis: analysis, usedBox: resolved.usedBox)
+        let proof = makeProof(slots: best.slots, analysis: analysis, coreTag: best.coreTag)
+        var notes = [resolved.usedBox ? "Source : Ma Box." : "Source : toute la base."]
         if let fallback = resolved.note { notes.insert(fallback, at: 0) }
+        notes.append("Bonus de Capacité exact : \(formatExact(analysis.abilityBonus)) · Synergie \(analysis.synergyScore)/100.")
+        notes.append(proof.leaderReason)
+        notes.append(contentsOf: proof.slotReasons)
+        notes.append(proof.coreColorLine)
+        notes.append(proof.hpBenchLine)
+        notes.append(contentsOf: proof.zenkaiLines)
 
-        return AutoBuildResult(memberIds: slotted.map(\.id),
+        return AutoBuildResult(memberIds: best.slots.map(\.id),
                                slotEquips: slotEquips,
                                notes: notes,
                                usedBox: resolved.usedBox,
                                fallbackNote: resolved.note,
                                analysis: analysis,
-                               equipNotes: equipNotes)
+                               equipNotes: equipNotes,
+                               proof: proof)
     }
 
     static func equipCurrentTeam(store: CharacterStore,
@@ -139,7 +166,7 @@ enum AutoBuilder {
             while ids.count < SavedTeam.equipSlotCount { ids.append("") }
             slotEquips[slot] = ids
             if picks.isEmpty {
-                notes.append("\(character.name) : aucun équipement compatible dans le catalogue.")
+                notes.append("\(character.name) : aucun équipement compatible.")
             } else {
                 notes.append("\(character.name) : " + picks.map(\.name).joined(separator: " · "))
             }
@@ -147,7 +174,268 @@ enum AutoBuilder {
         return (slotEquips, notes)
     }
 
-    // MARK: Construction
+    // MARK: Optimisation
+
+    private struct Candidate {
+        var slots: [DBLCharacter]
+        var coreTag: String
+        var score: Double
+    }
+
+    private static func optimize(pool: [DBLCharacter], locked: DBLCharacter?, forcedTag: String?) -> Candidate? {
+        let tags: [String]
+        if let forcedTag = forcedTag {
+            tags = [forcedTag]
+        } else if let locked = locked {
+            tags = locked.tags.isEmpty ? candidateTags(in: pool) : locked.tags
+        } else {
+            tags = candidateTags(in: pool)
+        }
+
+        var best: Candidate?
+        for tag in tags {
+            if let candidate = bestTeam(forTag: tag, pool: pool, locked: locked) {
+                if best == nil || candidate.score > best!.score
+                    || (candidate.score == best!.score && candidate.slots.map(\.id).joined() < best!.slots.map(\.id).joined()) {
+                    best = candidate
+                }
+            }
+        }
+        if best == nil {
+            best = fallbackTeam(pool: pool, locked: locked, forcedTag: forcedTag)
+        }
+        return best
+    }
+
+    private static func bestTeam(forTag tag: String, pool: [DBLCharacter], locked: DBLCharacter?) -> Candidate? {
+        let tagged = pool.filter { $0.hasTag(tag) }.sorted { corePower($0) > corePower($1) || ($0.id < $1.id && corePower($0) == corePower($1)) }
+        guard tagged.count >= 2 || (locked?.hasTag(tag) ?? false) else { return nil }
+
+        let leaders = leaderCandidates(pool: pool, coreTag: tag, locked: locked)
+        let corePool = Array(tagged.prefix(14))
+        var best: Candidate?
+
+        for leader in leaders {
+            if let locked = locked, locked.id != leader.id && !corePool.contains(where: { $0.id == locked.id }) && !locked.hasTag(tag) {
+                // L'ancre hors tag ne peut être que Leader.
+                continue
+            }
+            let availableCore = corePool.filter { $0.id != leader.id }
+            let pairs = combinations(availableCore, k: 2)
+            for pair in pairs {
+                let core = pair
+                if core.contains(where: { !$0.hasTag(tag) }) { continue }
+                if let locked = locked, locked.id != leader.id,
+                   !core.contains(where: { $0.id == locked.id }),
+                   !locked.hasTag(tag) {
+                    // Ancre hors tag : uniquement Leader, déjà traité quand leader == locked.
+                    continue
+                }
+
+                let used = Set([leader.id] + core.map(\.id))
+                guard let bench = pickBench(pool: pool, used: used, core: core, coreTag: tag, locked: locked, leader: leader) else { continue }
+                if let locked = locked {
+                    let ids = Set([leader.id] + core.map(\.id) + bench.map(\.id))
+                    if !ids.contains(locked.id) { continue }
+                }
+                if !ultraTeamIsSupported(slots: [leader] + core + bench) { continue }
+
+                let slots = [leader] + core + bench
+                let score = scoreTeam(slots: slots, coreTag: tag)
+                let candidate = Candidate(slots: slots, coreTag: tag, score: score)
+                if best == nil || candidate.score > best!.score
+                    || (candidate.score == best!.score && slots.map(\.id).joined() < best!.slots.map(\.id).joined()) {
+                    best = candidate
+                }
+            }
+        }
+        return best
+    }
+
+    private static func leaderCandidates(pool: [DBLCharacter], coreTag: String, locked: DBLCharacter?) -> [DBLCharacter] {
+        if let locked = locked {
+            // L'ancre peut être Leader, surtout ULTRA / LR hors tag.
+            var list = [locked]
+            let others = pool.filter { $0.id != locked.id }
+                .sorted { leaderFitness($0, coreTag: coreTag) > leaderFitness($1, coreTag: coreTag) || ($0.id < $1.id && leaderFitness($0, coreTag: coreTag) == leaderFitness($1, coreTag: coreTag)) }
+            list.append(contentsOf: others.prefix(8))
+            return unique(list)
+        }
+        return Array(pool.sorted {
+            let lf = leaderFitness($0, coreTag: coreTag)
+            let rf = leaderFitness($1, coreTag: coreTag)
+            return lf > rf || ($0.id < $1.id && lf == rf)
+        }.prefix(10))
+    }
+
+    private static func pickBench(pool: [DBLCharacter],
+                                  used: Set<String>,
+                                  core: [DBLCharacter],
+                                  coreTag: String,
+                                  locked: DBLCharacter?,
+                                  leader: DBLCharacter) -> [DBLCharacter]? {
+        var remaining = pool.filter { !used.contains($0.id) }
+        var bench: [DBLCharacter] = []
+
+        if let locked = locked, locked.id != leader.id, !core.contains(where: { $0.id == locked.id }) {
+            bench.append(locked)
+            remaining.removeAll { $0.id == locked.id }
+        }
+
+        if bench.count < 3 && !bench.contains(where: { isHPBenchForCore($0, core: core, coreTag: coreTag) }) {
+            let hp = remaining
+                .filter { isHPBenchForCore($0, core: core, coreTag: coreTag) }
+                .sorted { hpBenchValue($0, core: core) > hpBenchValue($1, core: core) || ($0.id < $1.id && hpBenchValue($0, core: core) == hpBenchValue($1, core: core)) }
+                .first
+            if let hp = hp {
+                bench.append(hp)
+                remaining.removeAll { $0.id == hp.id }
+            }
+        }
+
+        let ranked = remaining
+            .filter { buffsCore($0, core: core) }
+            .sorted { benchValue($0, core: core) > benchValue($1, core: core) || ($0.id < $1.id && benchValue($0, core: core) == benchValue($1, core: core)) }
+
+        for unit in ranked where bench.count < 3 {
+            bench.append(unit)
+        }
+        if bench.count < 3 {
+            // Dernier recours déterministe : complète le banc, le score pénalisera tout banc mort.
+            let fillers = remaining
+                .filter { unit in !bench.contains(where: { $0.id == unit.id }) }
+                .sorted { benchValue($0, core: core) > benchValue($1, core: core) || ($0.id < $1.id && benchValue($0, core: core) == benchValue($1, core: core)) }
+            for unit in fillers where bench.count < 3 {
+                bench.append(unit)
+            }
+        }
+        return bench.count == 3 ? bench : nil
+    }
+
+    // MARK: Règles DBL
+
+    /// Un banc buff le Core (slots 2–3) si sa Capacité Z touche un tag du Core,
+    /// ou si son Zenkai matche EXACTEMENT élément + tag d'un combattant Core.
+    /// Le slot Leader ne contourne jamais le Zenkai.
+    static func buffsCore(_ unit: DBLCharacter, core: [DBLCharacter]) -> Bool {
+        for fighter in core {
+            if SynergyEngine.tagsIntersect(fighter.tags, unit.zAbility.targetTags) && !unit.zAbility.buffs.isZero {
+                return true
+            }
+            if let zk = unit.zenkaiAbility, fighter.element == zk.targetElement, fighter.hasTag(zk.targetTag), !zk.buffs.isZero {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func isHPBenchForCore(_ unit: DBLCharacter, core: [DBLCharacter], coreTag: String) -> Bool {
+        let hp = unit.zAbility.buffs.maxHealth + (unit.zenkaiAbility?.buffs.maxHealth ?? 0)
+        guard hp > 0 else { return false }
+        if unit.zAbility.buffs.maxHealth > 0 {
+            if SynergyEngine.tagsIntersect([coreTag], unit.zAbility.targetTags) { return true }
+            if core.contains(where: { SynergyEngine.tagsIntersect($0.tags, unit.zAbility.targetTags) }) { return true }
+        }
+        if let zk = unit.zenkaiAbility, zk.buffs.maxHealth > 0 {
+            return core.contains { $0.element == zk.targetElement && $0.hasTag(zk.targetTag) }
+        }
+        return false
+    }
+
+    /// Un ULTRA hors Leader doit avoir au moins un coéquipier du tag de Power Resonance.
+    private static func ultraTeamIsSupported(slots: [DBLCharacter]) -> Bool {
+        for (index, fighter) in slots.enumerated() where index > 0 && fighter.rarity == .ultra {
+            guard let tag = fighter.ultraAbilityTag, !tag.isEmpty else { continue }
+            let matching = slots.filter { $0.hasTag(tag) }.count
+            if matching < 2 { return false }
+        }
+        return true
+    }
+
+    /// Repli déterministe si aucun tag ne produit une équipe complète.
+    private static func fallbackTeam(pool: [DBLCharacter], locked: DBLCharacter?, forcedTag: String?) -> Candidate? {
+        var ordered = pool.sorted { corePower($0) > corePower($1) || ($0.id < $1.id && corePower($0) == corePower($1)) }
+        if let locked = locked {
+            ordered.removeAll { $0.id == locked.id }
+            ordered.insert(locked, at: 0)
+        }
+        guard ordered.count >= SavedTeam.slotCount else { return nil }
+        let six = Array(ordered.prefix(SavedTeam.slotCount))
+        let tag = forcedTag ?? locked?.tags.first ?? six[1].tags.first ?? "Core"
+        let leader = six.max { leaderFitness($0, coreTag: tag) < leaderFitness($1, coreTag: tag) } ?? six[0]
+        var rest = six.filter { $0.id != leader.id }
+        let core = Array(rest.prefix(2))
+        let bench = Array(rest.suffix(3))
+        guard core.count == 2, bench.count == 3 else { return nil }
+        let slots = [leader] + core + bench
+        return Candidate(slots: slots, coreTag: tag, score: scoreTeam(slots: slots, coreTag: tag))
+    }
+
+    // MARK: Score via SynergyEngine
+
+    private static func scoreTeam(slots: [DBLCharacter], coreTag: String) -> Double {
+        let analysis = SynergyEngine.analyze(slots: slots.map { $0 })
+        let leader = slots[0]
+        let core = Array(slots[1...2])
+        let bench = Array(slots[3...5])
+
+        var score = analysis.abilityBonus * 1.0
+        score += Double(analysis.synergyScore) * 3.0
+
+        let coreColors = Set(([leader] + core).map(\.element))
+        score += Double(coreColors.count) * 18
+        if leader.element == core[0].element { score -= 22 }
+        if leader.element == core[1].element { score -= 22 }
+        if core[0].element == core[1].element { score -= 28 }
+
+        if core.allSatisfy({ $0.hasTag(coreTag) }) { score += 24 }
+        if leader.rarity == .ultra { score += 20 }
+        if leader.rarity == .legend && !leader.hasTag(coreTag) { score += 18 }
+        if leader.rarity == .legend { score += 10 }
+
+        for fighter in core where fighter.rarity == .ultra {
+            if let tag = fighter.ultraAbilityTag {
+                let matching = slots.filter { $0.hasTag(tag) }.count
+                score += matching >= 2 ? 12 : -40
+            }
+        }
+
+        var dead = 0
+        for unit in bench {
+            if buffsCore(unit, core: core) {
+                score += 16
+            } else {
+                dead += 1
+                score -= 80
+            }
+        }
+        if dead == 0 { score += 20 }
+
+        if bench.contains(where: { isHPBenchForCore($0, core: core, coreTag: coreTag) }) {
+            score += 26
+        } else {
+            score -= 18
+        }
+
+        // Zenkai : élément ET tag exacts sur les 3 combattants Core (slots 1–3).
+        // Le slot Leader ne contourne jamais ces conditions.
+        let coreFighters = [leader] + core
+        var zenkaiOnCore = 0
+        for unit in slots {
+            guard let zk = unit.zenkaiAbility else { continue }
+            let hits = coreFighters.filter {
+                $0.id != unit.id && $0.element == zk.targetElement && $0.hasTag(zk.targetTag)
+            }.count
+            zenkaiOnCore += hits
+        }
+        score += Double(zenkaiOnCore) * 14
+
+        score += rarityPower(leader) * 0.15
+        score += core.reduce(0.0) { $0 + rarityPower($1) } * 0.12
+        return score
+    }
+
+    // MARK: Helpers
 
     private static func unique(_ chars: [DBLCharacter]) -> [DBLCharacter] {
         var seen = Set<String>()
@@ -159,113 +447,32 @@ enum AutoBuilder {
         return result
     }
 
-    private static func bestTeam(from pool: [DBLCharacter]) -> [DBLCharacter] {
-        let tags = candidateTags(in: pool)
-        var best: [DBLCharacter] = greedyFill(preferred: pool, pool: pool, locked: [])
-        var bestScore = teamScore(best)
-        for tag in tags {
-            let team = team(forTag: tag, from: pool)
-            let score = teamScore(team)
-            if score > bestScore {
-                best = team
-                bestScore = score
-            }
-        }
-        return best
-    }
-
-    private static func team(forTag tag: String, from pool: [DBLCharacter]) -> [DBLCharacter] {
-        let tagged = pool.filter { $0.hasTag(tag) }
-        return greedyFill(preferred: tagged.isEmpty ? pool : tagged, pool: pool, locked: [])
-    }
-
-    private static func around(anchor: DBLCharacter, from pool: [DBLCharacter]) -> [DBLCharacter] {
-        let tag = dominantTag(of: [anchor]) ?? anchor.tags.first
-        let preferred: [DBLCharacter]
-        if let tag = tag {
-            preferred = pool.filter { $0.id == anchor.id || $0.hasTag(tag) }
-        } else {
-            preferred = pool
-        }
-        return greedyFill(preferred: preferred, pool: pool, locked: [anchor])
-    }
-
-    private static func greedyFill(preferred: [DBLCharacter], pool: [DBLCharacter], locked: [DBLCharacter]) -> [DBLCharacter] {
-        var picked = locked
-        var used = Set(locked.map(\.id))
-        let primary = preferred.sorted { unitScore($0, teammates: picked) > unitScore($1, teammates: picked) }
-        for c in primary where picked.count < SavedTeam.slotCount {
-            guard !used.contains(c.id) else { continue }
-            picked.append(c)
-            used.insert(c.id)
-        }
-        if picked.count < SavedTeam.slotCount {
-            let fillers = pool.sorted { unitScore($0, teammates: picked) > unitScore($1, teammates: picked) }
-            for c in fillers where picked.count < SavedTeam.slotCount {
-                guard !used.contains(c.id) else { continue }
-                picked.append(c)
-                used.insert(c.id)
-            }
-        }
-        return Array(picked.prefix(SavedTeam.slotCount))
-    }
-
     private static func candidateTags(in pool: [DBLCharacter]) -> [String] {
         var counts: [String: Int] = [:]
         for c in pool {
             for t in Set(c.tags) { counts[t, default: 0] += 1 }
         }
         return counts
-            .filter { $0.value >= 4 }
+            .filter { $0.value >= 3 }
             .sorted { lhs, rhs in
                 if lhs.value != rhs.value { return lhs.value > rhs.value }
                 return lhs.key < rhs.key
             }
-            .prefix(18)
+            .prefix(16)
             .map(\.key)
     }
 
-    // MARK: Slots
-
-    static func assignSlots(_ team: [DBLCharacter]) -> [DBLCharacter] {
-        guard team.count == SavedTeam.slotCount else { return team }
-        let leader = team.max { leaderScore($0, team: team) < leaderScore($1, team: team) } ?? team[0]
-        var rest = team.filter { $0.id != leader.id }
-
-        var core: [DBLCharacter] = []
-        var usedColors = Set<ElementType>([leader.element])
-        for _ in 0..<2 {
-            let pick = rest.max { a, b in
-                coreScore(a, usedColors: usedColors, leader: leader) < coreScore(b, usedColors: usedColors, leader: leader)
+    private static func combinations(_ items: [DBLCharacter], k: Int) -> [[DBLCharacter]] {
+        guard k == 2 else { return [] }
+        var result: [[DBLCharacter]] = []
+        guard items.count >= 2 else { return result }
+        for i in 0..<(items.count - 1) {
+            for j in (i + 1)..<items.count {
+                result.append([items[i], items[j]])
             }
-            guard let pick = pick else { break }
-            core.append(pick)
-            usedColors.insert(pick.element)
-            rest.removeAll { $0.id == pick.id }
         }
-
-        let coreUnits = [leader] + core
-        var bench: [DBLCharacter] = []
-        if let hp = rest.max(by: { hpBenchScore($0, core: coreUnits) < hpBenchScore($1, core: coreUnits) }),
-           hpBenchScore(hp, core: coreUnits) > 0 {
-            bench.append(hp)
-            rest.removeAll { $0.id == hp.id }
-        }
-        while bench.count < 3, !rest.isEmpty {
-            let pick = rest.max { benchScore($0, core: coreUnits) < benchScore($1, core: coreUnits) }!
-            bench.append(pick)
-            rest.removeAll { $0.id == pick.id }
-        }
-        while core.count < 2, !bench.isEmpty {
-            core.append(bench.removeFirst())
-        }
-        while bench.count < 3, !core.isEmpty {
-            bench.append(core.removeLast())
-        }
-        return [leader] + core + bench
+        return result
     }
-
-    // MARK: Scores
 
     private static func rarityPower(_ c: DBLCharacter) -> Double {
         switch c.rarity {
@@ -277,145 +484,106 @@ enum AutoBuilder {
         }
     }
 
-    private static func unitScore(_ c: DBLCharacter, teammates: [DBLCharacter]) -> Double {
-        var score = rarityPower(c) + c.zAbility.buffs.mainTotal * 0.35
-        if c.isZenkai { score += 10 }
-        if c.isHPBench { score += 8 }
-        if let tag = c.ultraAbilityTag, teammates.contains(where: { $0.hasTag(tag) }) || c.hasTag(tag) {
-            score += 12
-        }
-        let colors = Set(teammates.map(\.element))
-        if c.element.isMainColor && !colors.contains(c.element) { score += 7 }
-        if let tag = dominantTag(of: teammates), c.hasTag(tag) { score += 9 }
-        return score
+    private static func corePower(_ c: DBLCharacter) -> Double {
+        rarityPower(c) + c.zAbility.buffs.mainTotal * 0.4 + (c.style == .melee || c.style == .ranged ? 8 : 0)
     }
 
-    private static func leaderScore(_ c: DBLCharacter, team: [DBLCharacter]) -> Double {
+    private static func leaderFitness(_ c: DBLCharacter, coreTag: String) -> Double {
         var score = rarityPower(c) + c.zAbility.buffs.mainTotal * 0.5
-        if c.rarity == .legend { score += 24 }
-        if c.rarity == .ultra { score += 22 }
-        if let tag = c.ultraAbilityTag {
-            let matching = team.filter { $0.hasTag(tag) }.count
-            score += Double(matching) * 6
-        }
-        if let dominant = dominantTag(of: team), !c.hasTag(dominant) {
-            // Leader hors tag : sa Capacité Z part à toute l'équipe, et il reçoit celles de tous.
-            score += 14
-        }
-        if c.style == .defense || c.style == .support { score += 3 }
+        if c.rarity == .ultra { score += 30 }
+        if c.rarity == .legend { score += 26 }
+        if !c.hasTag(coreTag) { score += 16 }
+        if let tag = c.ultraAbilityTag, SynergyEngine.sameTag(tag, coreTag) { score += 10 }
         return score
     }
 
-    private static func coreScore(_ c: DBLCharacter, usedColors: Set<ElementType>, leader: DBLCharacter) -> Double {
-        var score = rarityPower(c) + c.zAbility.buffs.mainTotal * 0.25
-        if c.element.isMainColor && !usedColors.contains(c.element) { score += 16 }
-        if c.element == leader.element { score -= 6 }
-        if c.style == .melee || c.style == .ranged { score += 8 }
-        if c.isHPBench { score -= 4 }
-        return score
+    private static func hpBenchValue(_ c: DBLCharacter, core: [DBLCharacter]) -> Double {
+        let hp = c.zAbility.buffs.maxHealth + (c.zenkaiAbility?.buffs.maxHealth ?? 0)
+        return hp + benchValue(c, core: core) * 0.2
     }
 
-    private static func hpBenchScore(_ c: DBLCharacter, core: [DBLCharacter]) -> Double {
-        guard c.isHPBench else { return 0 }
-        var score = 20 + c.zAbility.buffs.maxHealth
-        if let zk = c.zenkaiAbility { score += zk.buffs.maxHealth }
-        let buffsCore = core.contains { receiver in
-            SynergyEngine.tagsIntersect(receiver.tags, c.zAbility.targetTags)
-                || receiver.element == c.zenkaiAbility?.targetElement
-        }
-        if buffsCore { score += 10 }
-        return score
-    }
-
-    private static func benchScore(_ c: DBLCharacter, core: [DBLCharacter]) -> Double {
-        var score = c.zAbility.buffs.mainTotal * 0.4 + rarityPower(c) * 0.3
+    private static func benchValue(_ c: DBLCharacter, core: [DBLCharacter]) -> Double {
+        var score = c.zAbility.buffs.mainTotal
         if let zk = c.zenkaiAbility {
             let hits = core.filter { $0.element == zk.targetElement && $0.hasTag(zk.targetTag) }.count
-            score += Double(hits) * 18 + zk.buffs.mainTotal * 0.3
+            score += Double(hits) * 40 + zk.buffs.mainTotal
         }
-        if c.isHPBench { score += 8 }
+        if c.zAbility.buffs.maxHealth > 0 { score += 12 }
         return score
     }
 
-    private static func teamScore(_ team: [DBLCharacter]) -> Double {
-        guard team.count == SavedTeam.slotCount else { return -1 }
-        let slotted = assignSlots(team)
-        let analysis = SynergyEngine.analyze(slots: slotted.map { $0 })
-        let zenkaiHits = analysis.breakdowns.reduce(0) { $0 + $1.zenkaiCount }
-        let rarity = slotted.reduce(0.0) { $0 + rarityPower($1) }
-        return Double(analysis.synergyScore) * 2.2
-            + analysis.abilityBonus * 0.08
-            + Double(analysis.coveredElements.count) * 9
-            + (analysis.hasHPBench ? 14 : 0)
-            + Double(zenkaiHits) * 5
-            + rarity * 0.35
+    private static func formatExact(_ value: Double) -> String {
+        if value.rounded() == value { return "\(Int(value))%" }
+        return String(format: "%.1f%%", value)
     }
 
-    private static func dominantTag(of chars: [DBLCharacter]) -> String? {
-        var counts: [String: Int] = [:]
-        for c in chars { for t in Set(c.tags) { counts[t, default: 0] += 1 } }
-        return counts.max { lhs, rhs in
-            if lhs.value != rhs.value { return lhs.value < rhs.value }
-            return lhs.key > rhs.key
-        }?.key
-    }
+    // MARK: Preuve de synergie
 
-    // MARK: Notes FR
+    private static func makeProof(slots: [DBLCharacter], analysis: TeamAnalysis, coreTag: String) -> AutoBuildProof {
+        let leader = slots[0]
+        let core = Array(slots[1...2])
+        let bench = Array(slots[3...5])
 
-    static func breakdown(slots: [DBLCharacter], analysis: TeamAnalysis, usedBox: Bool) -> [String] {
-        var notes: [String] = []
-        notes.append(usedBox ? "Source : Ma Box." : "Source : toute la base.")
-        if let leader = slots.first {
-            var why = "Leader (slot 1) : \(leader.name)"
-            if leader.rarity == .legend {
-                why += " — LEGEND (LR) placé Leader : unité sommet, règle du Leader et Capacités Z partagées."
-            } else if leader.rarity == .ultra {
-                why += " — ULTRA placé Leader pour la Power Resonance et la règle du Leader."
-            } else if let tag = dominantTag(of: slots), !leader.hasTag(tag) {
-                why += " — unité hors tag dominant (\(tag)) : elle partage et reçoit toutes les Capacités Z."
+        var leaderReason = "Slot 1 · Leader : \(leader.name) [\(leader.element.shortName) · \(leader.rarity.shortName)]"
+        if leader.rarity == .ultra {
+            leaderReason += " — ULTRA en Leader : Power Resonance complète sans exiger le tag, et règle du Leader sur les Capacités Z."
+        } else if (leader.rarity == .legend || leader.rarity.isTopTier) && !leader.hasTag(coreTag) {
+            leaderReason += " — carry hors tag \(coreTag) : il reçoit et partage toutes les Capacités Z grâce au slot Leader."
+        } else if !leader.hasTag(coreTag) {
+            leaderReason += " — hors tag \(coreTag) : le slot Leader ignore les conditions de tag des Capacités Z."
+        } else {
+            leaderReason += " — meilleur support Z du noyau \(coreTag)."
+        }
+
+        var slotReasons: [String] = []
+        slotReasons.append("Slot 2 · Core : \(core[0].name) [\(core[0].element.shortName)] — tag \(coreTag), combattant principal.")
+        slotReasons.append("Slot 3 · Core : \(core[1].name) [\(core[1].element.shortName)] — tag \(coreTag), combattant principal.")
+        for (offset, unit) in bench.enumerated() {
+            let slot = offset + 4
+            var why = "Slot \(slot) · Banc : \(unit.name)"
+            if isHPBenchForCore(unit, core: core, coreTag: coreTag) {
+                why += " — banc HP : +\(Int(unit.zAbility.buffs.maxHealth))% Max Health pour le Core \(coreTag)."
+            } else if let zk = unit.zenkaiAbility,
+                      let target = core.first(where: { $0.element == zk.targetElement && $0.hasTag(zk.targetTag) }) {
+                why += " — Zenkai actif sur \(target.name) (\(zk.targetElement.shortName) + \(zk.targetTag))."
+            } else if buffsCore(unit, core: core) {
+                why += " — Capacité Z \(unit.zAbility.buffs.summary) vers le Core."
             } else {
-                why += " — meilleur support de Capacités Z pour le slot Leader."
+                why += " — ATTENTION : ne buff pas le Core."
             }
-            notes.append(why)
+            slotReasons.append(why)
         }
-        notes.append("Bonus de Capacité ≈ \(Int(analysis.abilityBonus.rounded()))% · Synergie \(analysis.synergyScore)/100.")
-        if analysis.coveredElements.isEmpty {
-            notes.append("Couverture des couleurs : aucune couleur principale.")
-        } else {
-            let covered = analysis.coveredElements.map(\.shortName).joined(separator: ", ")
-            let missing = analysis.missingElements.map(\.shortName).joined(separator: ", ")
-            notes.append(missing.isEmpty
-                         ? "Couverture des couleurs : \(covered) (cycle complet)."
-                         : "Couverture des couleurs : \(covered). Manquantes : \(missing).")
-        }
-        if analysis.hasHPBench {
-            notes.append("Banc HP : " + analysis.hpBenchNames.joined(separator: ", ") + ".")
-        } else {
-            notes.append("Banc HP : aucun buffer PV trouvé dans le pool.")
-        }
+
         var zenkaiLines: [String] = []
-        for (index, c) in slots.enumerated() {
-            guard let zk = c.zenkaiAbility else { continue }
-            let hits = slots.enumerated().filter { pair in
-                pair.offset != index
-                    && pair.element.element == zk.targetElement
-                    && pair.element.hasTag(zk.targetTag)
-            }.map { $0.element.name }
-            if hits.isEmpty {
-                zenkaiLines.append("\(c.name) : Zenkai \(zk.targetElement.shortName) + \(zk.targetTag) sans cible dans l'équipe.")
+        let coreFighters = [leader] + core
+        for fighter in coreFighters {
+            let sources = slots.compactMap { unit -> String? in
+                guard unit.id != fighter.id, let zk = unit.zenkaiAbility else { return nil }
+                guard fighter.element == zk.targetElement, fighter.hasTag(zk.targetTag) else { return nil }
+                return unit.name
+            }
+            if sources.isEmpty {
+                zenkaiLines.append("Zenkai reçus par \(fighter.name) : aucun (élément + tag exacts exigés, le Leader ne contourne pas).")
             } else {
-                zenkaiLines.append("\(c.name) : Zenkai actif sur \(hits.joined(separator: ", ")).")
+                zenkaiLines.append("Zenkai reçus par \(fighter.name) : " + sources.joined(separator: ", ") + ".")
             }
         }
-        if zenkaiLines.isEmpty {
-            notes.append("Zenkai actifs : aucun.")
-        } else {
-            notes.append(contentsOf: zenkaiLines)
-        }
-        if slots.count >= 6 {
-            notes.append("Core (slots 2–3) : \(slots[1].name) [\(slots[1].element.shortName)] · \(slots[2].name) [\(slots[2].element.shortName)].")
-            notes.append("Banc (slots 4–6) : \(slots[3].name), \(slots[4].name), \(slots[5].name).")
-        }
-        return notes
+
+        let hp = bench.first { isHPBenchForCore($0, core: core, coreTag: coreTag) }
+        let hpLine = hp.map { "Banc HP retenu : \($0.name) (+\(Int($0.zAbility.buffs.maxHealth))% Max Health, tag Core \(coreTag))." }
+            ?? "Banc HP : aucun buffer PV compatible avec le tag Core \(coreTag) dans le pool."
+
+        let colors = ([leader] + core).map { "\($0.name) \($0.element.shortName)" }.joined(separator: " · ")
+        let distinct = Set(([leader] + core).map(\.element)).count
+        let colorLine = "Couleurs Core (slots 1–3) : \(colors) — \(distinct) couleur(s) distincte(s)."
+
+        return AutoBuildProof(abilityBonus: analysis.abilityBonus,
+                              synergyScore: analysis.synergyScore,
+                              coreTag: coreTag,
+                              leaderReason: leaderReason,
+                              slotReasons: slotReasons,
+                              zenkaiLines: zenkaiLines,
+                              hpBenchLine: hpLine,
+                              coreColorLine: colorLine)
     }
 }

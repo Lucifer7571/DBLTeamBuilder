@@ -27,6 +27,8 @@ struct NetCharacter: Codable, Hashable, Identifiable {
     var zenkaiAbility: ZenkaiAbility?
     var ultraAbilityTag: String?
     var detailsLoaded: Bool
+    /// Portrait extrait de la carte (`/assets/card_icons/...`).
+    var imageURL: String?
 
     var appID: String { "net-\(id)" }
     var pageURL: String { "https://dblegends.net/character/\(id)" }
@@ -50,7 +52,9 @@ struct NetCharacter: Codable, Hashable, Identifiable {
                             zenkaiAbility: zenkaiAbility,
                             ultraAbilityTag: ultraAbilityTag,
                             recommendedEquips: [],
-                            isCustom: false)
+                            isCustom: false,
+                            dblegendsId: id,
+                            imageURL: imageURL)
     }
 }
 
@@ -63,6 +67,7 @@ struct NetEquipment: Codable, Hashable, Identifiable {
     var conditions: [[Int]]
     var conditionLabels: [[String]]
     var effects: [String]
+    var imageURL: String?
 
     var conditionSummary: String {
         if conditionLabels.isEmpty || conditionLabels.allSatisfy({ $0.isEmpty }) { return "Tous les personnages" }
@@ -248,6 +253,8 @@ enum DBLegendsHTML {
             let tagIDs = (attribute("data-tags", in: attrs) ?? "").split(separator: " ").compactMap { Int($0) }
             let code = matches("title=\"([^\"]*)\"", in: card[3]).first.flatMap { $0.count > 1 ? decodeEntities($0[1]) : nil } ?? ""
             let resolvedRarity = rarity(from: rarityRaw, legendsLimited: lf, code: code)
+            let iconPath = matches("src=\"(/assets/card_icons/[^\"]+)\"", in: card[3]).first.flatMap { $0.count > 1 ? $0[1] : nil }
+            let imageURL = DBLegendsImages.absolute(iconPath)
             var tags: [String] = []
             for t in tagIDs {
                 guard let n = tagNames[String(t)], isDisplayTag(n, id: t) else { continue }
@@ -261,7 +268,7 @@ enum DBLegendsHTML {
                                        style: style(fromTagIDs: tagIDs),
                                        tagIDs: tagIDs, tagSides: [tagIDs], tags: tags,
                                        zAbility: nil, zenkaiAbility: nil, ultraAbilityTag: nil,
-                                       detailsLoaded: false))
+                                       detailsLoaded: false, imageURL: imageURL))
         }
         return result
     }
@@ -320,13 +327,15 @@ enum DBLegendsHTML {
                 }
             }
             let rarKey = arr.count > 10 ? String((arr[10] as? NSNumber)?.intValue ?? 0) : ""
+            let iconPath = matches("(?:src|href)=\"/?assets/equips/(EqIco(?:Ev)?_\(id)\\.webp)\"", in: html).first.flatMap { $0.count > 1 ? "/assets/equips/" + $0[1] : nil }
             equipment.append(NetEquipment(id: id,
                                           name: names[id] ?? "Équipement #\(id)",
                                           rarityName: rarNames[rarKey] ?? "",
                                           awakened: awakened,
                                           conditions: groups,
                                           conditionLabels: labels,
-                                          effects: effects))
+                                          effects: effects,
+                                          imageURL: DBLegendsImages.absolute(iconPath)))
         }
 
         var sides: [Int: [[Int]]] = [:]
@@ -882,7 +891,7 @@ final class DBLegendsNetService: ObservableObject {
                                        rarity: detail.ultraTag != nil ? .ultra : .sparking, isLegendsLimited: false, hasZenkai: detail.zenkai != nil,
                                        style: .melee, tagIDs: [], tagSides: [], tags: detail.tags,
                                        zAbility: detail.zAbility, zenkaiAbility: detail.zenkai, ultraAbilityTag: detail.ultraTag,
-                                       detailsLoaded: true)
+                                       detailsLoaded: true, imageURL: nil)
                 cache?.characters.append(net)
             }
             saveCache()

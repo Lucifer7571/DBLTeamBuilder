@@ -286,6 +286,10 @@ struct DBLCharacter: Identifiable, Codable, Hashable {
     var ultraAbilityTag: String?
     var recommendedEquips: [String]
     var isCustom: Bool
+    /// Identifiant dblegends.net, si connu.
+    var dblegendsId: Int?
+    /// URL HTTPS vérifiée du portrait (`/assets/card_icons/...webp`).
+    var imageURL: String?
 
     init(id: String,
          code: String,
@@ -298,7 +302,9 @@ struct DBLCharacter: Identifiable, Codable, Hashable {
          zenkaiAbility: ZenkaiAbility? = nil,
          ultraAbilityTag: String? = nil,
          recommendedEquips: [String] = [],
-         isCustom: Bool = false) {
+         isCustom: Bool = false,
+         dblegendsId: Int? = nil,
+         imageURL: String? = nil) {
         self.id = id
         self.code = code
         self.name = name
@@ -311,7 +317,11 @@ struct DBLCharacter: Identifiable, Codable, Hashable {
         self.ultraAbilityTag = ultraAbilityTag
         self.recommendedEquips = recommendedEquips
         self.isCustom = isCustom
+        self.dblegendsId = dblegendsId
+        self.imageURL = imageURL
     }
+
+    var portraitURL: String? { imageURL }
 
     /// Vrai si le personnage possède ce tag (comparaison insensible à la casse).
     func hasTag(_ tag: String) -> Bool {

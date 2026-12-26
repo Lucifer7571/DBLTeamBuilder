@@ -261,6 +261,56 @@ enum CharacterDatabase {
                      tags: ["Hybrid Saiyan", "Future", "Vegeta Family", "Super Saiyan"],
                      zAbility: z(["Future", "Hybrid Saiyan", "Vegeta Family"], sa: 30, sd: 25, hp: 15),
                      recommendedEquips: strikeEquips),
+    ].map { character in
+        var copy = character
+        if let portrait = portraitCatalog[character.id] {
+            copy.dblegendsId = portrait.id
+            copy.imageURL = portrait.url
+            if copy.code.hasPrefix("UL-") || copy.code.hasPrefix("LL-") || copy.code.hasPrefix("SP-") || copy.code.hasPrefix("EX-") {
+                copy.code = portrait.code
+            }
+        }
+        return copy
+    }
+
+    /// Portraits vérifiés sur https://dblegends.net/characters (HTTP 200, image/webp).
+    private static let portraitCatalog: [String: (id: Int, code: String, url: String)] = [
+        "lr-super-vegito": (717, "DBL92-01L", "https://dblegends.net/assets/card_icons/BChaIco_0717_VegitoSV_717.webp"),
+        "lr-piccolo-kami": (719, "DBL92-03L", "https://dblegends.net/assets/card_icons/BChaIco_0719_Piccolo_719.webp"),
+        "lr-ssgss-kaioken-goku": (738, "DBL98-01L", "https://dblegends.net/assets/card_icons/BChaIco_0738_GokuSSGSSKAIOU_738.webp"),
+        "lr-goku-birdku": (742, "DBL99-01L", "https://dblegends.net/assets/card_icons/BChaIco_0742_Goku_742.webp"),
+        "lr-goku-black-rose-usv": (726, "DBL94-04L", "https://dblegends.net/assets/card_icons/BChaIco_0726_GokuBlackXV2_726.webp"),
+        "lr-broly-fury": (730, "DBL95-02L", "https://dblegends.net/assets/card_icons/BChaIco_0730_BrolyB_730.webp"),
+        "ul-ssj4-gogeta": (621, "DBL73-01U", "https://dblegends.net/assets/card_icons/BChaIco_0621_GogetaSS4_621.webp"),
+        "ul-vegito-blue": (554, "DBL61-01U", "https://dblegends.net/assets/card_icons/BChaIco_0554_VegitoSSGSS_554.webp"),
+        "ul-ui-sign-goku": (586, "DBL66-04U", "https://dblegends.net/assets/card_icons/BChaIco_0586_GokuUIS_586.webp"),
+        "ul-ssj2-gohan": (599, "DBL68-03U", "https://dblegends.net/assets/card_icons/BChaIco_0599_GohanTeenSS2_599.webp"),
+        "ul-golden-frieza": (603, "DBL69-03U", "https://dblegends.net/assets/card_icons/BChaIco_0603_FriezaGold_603.webp"),
+        "ul-super-vegito": (487, "DBL49-01U", "https://dblegends.net/assets/card_icons/BChaIco_0487_VegitoSV_487.webp"),
+        "ll-ui-goku": (477, "DBL47-01S", "https://dblegends.net/assets/card_icons/BChaIco_0477_GokuUI_477.webp"),
+        "ll-gogeta-blue": (285, "DBL30-01S", "https://dblegends.net/assets/card_icons/BChaIco_0285_Gtb_285.webp"),
+        "ll-future-gohan": (375, "DBL31-01S", "https://dblegends.net/assets/card_icons/BChaIco_0375_GohanFSS1_375.webp"),
+        "ll-majin-vegeta": (486, "DBL-EVT-51S", "https://dblegends.net/assets/card_icons/BChaIco_0486_VegetaM_486.webp"),
+        "ll-ssj4-goku": (388, "DBL34-01S", "https://dblegends.net/assets/card_icons/BChaIco_0388_GokuSS4_388.webp"),
+        "ll-ssj2-gohan-youth": (710, "DBL90-02S", "https://dblegends.net/assets/card_icons/BChaIco_0710_GohanTeenSS2_710.webp"),
+        "ll-jiren": (462, "DBL44-01S", "https://dblegends.net/assets/card_icons/BChaIco_0462_JirenFP_462.webp"),
+        "ll-android-17": (595, "DBL67-05S", "https://dblegends.net/assets/card_icons/BChaIco_0595_Super17_595.webp"),
+        "ll-fused-zamasu": (661, "DBL79-04S", "https://dblegends.net/assets/card_icons/BChaIco_0661_ZamasM_661.webp"),
+        "ll-broly": (495, "DBL51-03U", "https://dblegends.net/assets/card_icons/BChaIco_0495_BrolySS1_495.webp"),
+        "zk-ssj3-goku-grn": (251, "DBL17-05S", "https://dblegends.net/assets/card_icons/BChaIco_0251_GokuSS3_251.webp"),
+        "zk-super-vegito-pur": (224, "DBL13-03S", "https://dblegends.net/assets/card_icons/BChaIco_0224_VegitoSV_224.webp"),
+        "zk-bardock-blu": (151, "DBL07-04S", "https://dblegends.net/assets/card_icons/BChaIco_0151_BardockSS1_151.webp"),
+        "zk-ssj2-gohan-red": (191, "DBL10-06S", "https://dblegends.net/assets/card_icons/BChaIco_0191_GohanTeenSS2_191.webp"),
+        "zk-broly-blu": (600, "DBL-EVT-80S", "https://dblegends.net/assets/card_icons/BChaIco_0600_BrolyB_600.webp"),
+        "zk-zamasu-pur": (320, "DBL24-08S", "https://dblegends.net/assets/card_icons/BChaIco_0320_ZamasM_320.webp"),
+        "zk-gotenks-yel": (580, "DBL65-03S", "https://dblegends.net/assets/card_icons/BChaIco_0580_GotenksSH_580.webp"),
+        "sp-shallot": (19800, "DBL00-01", "https://dblegends.net/assets/card_icons/BChaIco_9800_Shallot_01.webp"),
+        "ex-pan": (85, "DBL04-12E", "https://dblegends.net/assets/card_icons/BChaIco_0085_Pan_03.webp"),
+        "ex-mai": (51, "DBL08-03S", "https://dblegends.net/assets/card_icons/BChaIco_0051_MaiFuture_01.webp"),
+        "sp-android-21": (299, "DBL-EVT-42S", "https://dblegends.net/assets/card_icons/BChaIco_0299_Android21_299.webp"),
+        "sp-hit": (337, "DBL33-04S", "https://dblegends.net/assets/card_icons/BChaIco_0337_Hit_337.webp"),
+        "sp-baby-vegeta": (296, "DBL21-02S", "https://dblegends.net/assets/card_icons/BChaIco_0296_VegetaBaby_296.webp"),
+        "sp-ssj-trunks-future": (451, "DBL41-02S", "https://dblegends.net/assets/card_icons/BChaIco_0451_TrunksFutureSS1_451.webp")
     ]
 
     /// Équipe d'exemple créée au premier lancement.

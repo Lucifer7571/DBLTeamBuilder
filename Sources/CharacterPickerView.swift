@@ -171,9 +171,7 @@ struct CharacterRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 6)
-                .fill(character.element.color)
-                .frame(width: 8, height: 40)
+            CharacterPortraitView(character: character, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(character.name)
