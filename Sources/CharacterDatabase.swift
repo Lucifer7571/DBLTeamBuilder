@@ -39,7 +39,7 @@ enum CharacterDatabase {
         DBLCharacter(id: "lr-super-vegito", code: "DBL92-01L", name: "LR Super Vegito",
                      rarity: .legend, element: .purple, style: .melee,
                      tags: ["Saiyan", "Super Saiyan", "Fusion Warrior", "Fusion", "Potara", "Majin Buu Saga"],
-                     zAbility: z(["Fusion Warrior", "Saiyan", "Majin Buu Saga"], sa: 38, sd: 38, ba: 18),
+                     zAbility: z(["Fusion Warrior", "Saiyan", "Majin Buu Saga"], sa: 38, ba: 18, sd: 38),
                      recommendedEquips: strikeEquips),
 
         DBLCharacter(id: "lr-piccolo-kami", code: "DBL92-03L", name: "LR Piccolo (Fusion avec Kami)",
@@ -51,7 +51,7 @@ enum CharacterDatabase {
         DBLCharacter(id: "lr-ssgss-kaioken-goku", code: "DBL98-01L", name: "LR Super Saiyan God SS Kaioken Goku",
                      rarity: .legend, element: .purple, style: .melee,
                      tags: ["Saiyan", "Son Family", "God Ki", "Super Saiyan God SS", "Universe Rep"],
-                     zAbility: z(["Universe Rep", "God Ki", "Saiyan"], sa: 38, sd: 38, ba: 18),
+                     zAbility: z(["Universe Rep", "God Ki", "Saiyan"], sa: 38, ba: 18, sd: 38),
                      recommendedEquips: strikeEquips),
 
         DBLCharacter(id: "lr-goku-birdku", code: "DBL99-01L", name: "LR Goku",
@@ -69,7 +69,7 @@ enum CharacterDatabase {
         DBLCharacter(id: "lr-broly-fury", code: "DBL95-02L", name: "LR Broly: Fury",
                      rarity: .legend, element: .green, style: .defense,
                      tags: ["Saiyan", "Frieza Force", "Powerful Opponent", "Movies"],
-                     zAbility: z(["Movies", "Powerful Opponent", "Saiyan"], sd: 38, bd: 38, sa: 18),
+                     zAbility: z(["Movies", "Powerful Opponent", "Saiyan"], sa: 18, sd: 38, bd: 38),
                      recommendedEquips: defenseEquips),
 
         // MARK: ULTRA

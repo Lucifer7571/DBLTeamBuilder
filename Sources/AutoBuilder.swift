@@ -59,6 +59,7 @@ struct AutoBuildResult {
 
 // MARK: - Moteur déterministe
 
+@MainActor
 enum AutoBuilder {
 
     static func ownedCharacters(from store: CharacterStore) -> [DBLCharacter] {
