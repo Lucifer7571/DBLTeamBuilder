@@ -124,8 +124,23 @@ struct AutoSelectSheet: View {
                     }
                     if !result.equipNotes.isEmpty {
                         Section("Équipements choisis") {
+                            ForEach(Array(result.memberIds.enumerated()), id: \.offset) { pair in
+                                if let character = store.character(id: pair.element) {
+                                    HStack(spacing: 6) {
+                                        CharacterPortraitView(character: character, size: 28)
+                                        Text(character.name).font(.caption).lineLimit(1)
+                                        Spacer(minLength: 4)
+                                        ForEach(0..<SavedTeam.equipSlotCount, id: \.self) { index in
+                                            let row = pair.offset < result.slotEquips.count ? result.slotEquips[pair.offset] : []
+                                            let id = index < row.count ? row[index] : ""
+                                            let item = id.isEmpty ? nil : EquipmentCatalog.item(id: id, cache: netService.cache)
+                                            EquipmentIconView(imageURL: item?.imageURL, size: 24, rank: item?.rank ?? .other)
+                                        }
+                                    }
+                                }
+                            }
                             ForEach(Array(result.equipNotes.enumerated()), id: \.offset) { pair in
-                                Text(pair.element).font(.caption)
+                                Text(pair.element).font(.caption2).foregroundColor(.secondary)
                             }
                         }
                     }
@@ -257,7 +272,7 @@ struct EquipmentSlotSheet: View {
                                     if id.isEmpty {
                                         Text("Vide").foregroundColor(.secondary)
                                     } else if let item = EquipmentCatalog.item(id: id, cache: netService.cache) {
-                                        EquipmentIconView(imageURL: item.imageURL, size: 28)
+                                        EquipmentIconView(imageURL: item.imageURL, size: 28, rank: item.rank)
                                         VStack(alignment: .trailing, spacing: 2) {
                                             Text(item.name).foregroundColor(.white).multilineTextAlignment(.trailing)
                                             Text("\(item.rank.label) · \(item.focus.label)")
@@ -337,7 +352,7 @@ struct EquipPickerList: View {
                         dismiss()
                     } label: {
                         HStack(spacing: 8) {
-                            EquipmentIconView(imageURL: item.imageURL, size: 32)
+                            EquipmentIconView(imageURL: item.imageURL, size: 32, rank: item.rank)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.name).foregroundColor(.white)
                                 Text("\(item.rank.label) · \(item.focus.label) · \(item.conditionSummary)")

@@ -328,6 +328,7 @@ enum DBLegendsHTML {
             }
             let rarKey = arr.count > 10 ? String((arr[10] as? NSNumber)?.intValue ?? 0) : ""
             let iconPath = matches("(?:src|href)=\"/?assets/equips/(EqIco(?:Ev)?_\(id)\\.webp)\"", in: html).first.flatMap { $0.count > 1 ? "/assets/equips/" + $0[1] : nil }
+                ?? "/assets/equips/EqIco_\(id).webp"
             equipment.append(NetEquipment(id: id,
                                           name: names[id] ?? "Équipement #\(id)",
                                           rarityName: rarNames[rarKey] ?? "",

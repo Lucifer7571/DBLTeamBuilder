@@ -110,20 +110,22 @@ struct CharacterPortraitView: View {
 struct EquipmentIconView: View {
     let imageURL: String?
     var size: CGFloat = 28
+    var rank: EquipRank = .other
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.08))
+            RoundedRectangle(cornerRadius: 6).fill(rank.tint.opacity(0.18))
             if let image = image {
                 Image(uiImage: image).resizable().scaledToFit().padding(2)
             } else {
                 Image(systemName: "shield.lefthalf.filled")
                     .font(.system(size: size * 0.42))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(rank.tint)
             }
         }
         .frame(width: size, height: size)
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(rank.tint, lineWidth: 1.4))
         .task(id: imageURL) {
             image = nil
             guard let imageURL = imageURL else { return }

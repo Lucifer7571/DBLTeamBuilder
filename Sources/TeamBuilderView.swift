@@ -219,10 +219,19 @@ struct TeamBuilderView: View {
             ForEach(Array(result.proof.zenkaiLines.enumerated()), id: \.offset) { pair in
                 Text("• " + pair.element).font(.caption)
             }
-            if !result.equipNotes.isEmpty {
+            if members.contains(where: { $0 != nil }) {
                 Text("Équipements").font(.caption.weight(.semibold)).foregroundColor(.secondary)
-                ForEach(Array(result.equipNotes.enumerated()), id: \.offset) { pair in
-                    Text("• " + pair.element).font(.caption2).foregroundColor(.secondary)
+                ForEach(Array(members.enumerated()), id: \.offset) { pair in
+                    if let character = pair.element {
+                        HStack(spacing: 6) {
+                            CharacterPortraitView(character: character, size: 22)
+                            Text(character.name).font(.caption2).lineLimit(1)
+                            Spacer(minLength: 4)
+                            ForEach(Array(equippedItems(for: pair.offset).enumerated()), id: \.offset) { item in
+                                EquipmentIconView(imageURL: item.element?.imageURL, size: 22, rank: item.element?.rank ?? .other)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -356,7 +365,7 @@ struct TeamBuilderView: View {
                     SlotCard(slot: slot,
                              character: members[slot],
                              owned: members[slot].map { store.isOwned($0.id) } ?? false,
-                             equipNames: equipNames(for: slot),
+                             equips: equippedItems(for: slot),
                              onEquipTap: {
                                  if members[slot] != nil { equipInspectSlot = SlotSelection(id: slot) }
                              })
@@ -458,9 +467,13 @@ struct TeamBuilderView: View {
     }
 
     private func equipNames(for slot: Int) -> [String] {
+        equippedItems(for: slot).map { $0?.name ?? "—" }
+    }
+
+    private func equippedItems(for slot: Int) -> [AssignableEquip?] {
         store.equippedIDs(slot: slot).map { id in
-            guard !id.isEmpty else { return "—" }
-            return EquipmentCatalog.item(id: id, cache: netService.cache)?.name ?? id
+            guard !id.isEmpty else { return nil }
+            return EquipmentCatalog.item(id: id, cache: netService.cache)
         }
     }
 
@@ -498,6 +511,11 @@ struct TeamBuilderView: View {
                             Text("\(pair.offset == 0 ? "👑 " : "")\(c.name)")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.white)
+                            HStack(spacing: 6) {
+                                ForEach(Array(equippedItems(for: pair.offset).enumerated()), id: \.offset) { item in
+                                    EquipmentIconView(imageURL: item.element?.imageURL, size: 28, rank: item.element?.rank ?? .other)
+                                }
+                            }
                             Text(equipNames(for: pair.offset).joined(separator: " · "))
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
@@ -526,7 +544,7 @@ struct SlotCard: View {
     let slot: Int
     let character: DBLCharacter?
     let owned: Bool
-    var equipNames: [String] = []
+    var equips: [AssignableEquip?] = []
     var onEquipTap: (() -> Void)? = nil
 
     private var isLeader: Bool { slot == 0 }
@@ -586,9 +604,14 @@ struct SlotCard: View {
                 Button {
                     onEquipTap?()
                 } label: {
-                    VStack(alignment: .leading, spacing: 1) {
-                        ForEach(Array(equipNames.enumerated()), id: \.offset) { pair in
-                            Text(pair.element)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 3) {
+                            ForEach(Array(equips.enumerated()), id: \.offset) { pair in
+                                EquipmentIconView(imageURL: pair.element?.imageURL, size: 22, rank: pair.element?.rank ?? .other)
+                            }
+                        }
+                        ForEach(Array(equips.enumerated()), id: \.offset) { pair in
+                            Text(pair.element?.name ?? "—")
                                 .font(.system(size: 8))
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Focus d'équipement
 
@@ -47,6 +48,16 @@ enum EquipRank: String, Codable, Hashable {
         }
     }
 
+    var tint: Color {
+        switch self {
+        case .unique: return Color(red: 0.95, green: 0.35, blue: 0.45)
+        case .awakened: return Color(red: 0.98, green: 0.72, blue: 0.22)
+        case .platinum: return Color(red: 0.72, green: 0.82, blue: 0.95)
+        case .gold: return Color(red: 0.90, green: 0.74, blue: 0.28)
+        case .other: return Color.white.opacity(0.45)
+        }
+    }
+
     static func from(name: String, rarityName: String, awakened: Bool) -> EquipRank {
         let blob = (name + " " + rarityName).lowercased()
         if awakened || blob.contains("awakened") || blob.contains("éveill") { return .awakened }
@@ -87,40 +98,40 @@ struct AssignableEquip: Identifiable, Hashable {
 enum EquipmentCatalog {
 
     static let builtIn: [AssignableEquip] = [
-        eq("bi-awaken-saiyan-strike", "Awakened Saike Demon", .awakened, .strike, tags: ["Saiyan"]),
-        eq("bi-awaken-fusion-blast", "Awakened Bond of Master and Disciple", .awakened, .blast, tags: ["Fusion Warrior"]),
-        eq("bi-awaken-godki-mixed", "Awakened Godly Power", .awakened, .mixed, tags: ["God Ki"]),
-        eq("bi-awaken-future-hp", "Awakened Hope!", .awakened, .health, tags: ["Future"]),
-        eq("bi-awaken-movies-strike", "Awakened I'll Make You Regret That", .awakened, .strike, tags: ["Movies"]),
-        eq("bi-plat-hp-any", "Platinum Healthy Body", .platinum, .health),
-        eq("bi-plat-strike-any", "Platinum Ready for Battle", .platinum, .strike),
-        eq("bi-plat-blast-any", "Platinum Time to Get Serious", .platinum, .blast),
-        eq("bi-plat-def-any", "Platinum Unbreakable", .platinum, .defense),
-        eq("bi-plat-crit-any", "Platinum Critical Strike", .platinum, .critical),
-        eq("bi-gold-hp-any", "Gold Healthy Mind", .gold, .health),
-        eq("bi-gold-strike-saiyan", "Gold Saiyan Pride", .gold, .strike, tags: ["Saiyan"]),
-        eq("bi-gold-blast-hybrid", "Gold Hybrid Blood", .gold, .blast, tags: ["Hybrid Saiyan"]),
-        eq("bi-gold-hp-regen", "Gold Regenerator", .gold, .health, tags: ["Regeneration"]),
-        eq("bi-unique-goku-ui", "Unique Ultra Instinct Sign", .unique, .special, characters: ["ul-ui-sign-goku", "ll-ui-goku"]),
-        eq("bi-unique-gogeta", "Unique Fusion Warrior Gogeta", .unique, .strike, characters: ["ul-ssj4-gogeta", "ll-gogeta-blue"]),
-        eq("bi-unique-vegito", "Unique Potara Warrior", .unique, .mixed, tags: ["Potara"], rarities: [.legend, .ultra, .legendsLimited]),
-        eq("bi-unique-legend-core", "Unique LEGEND Rising Core", .unique, .mixed, rarities: [.legend]),
-        eq("bi-awaken-legend-hp", "Awakened LEGEND Vitality", .awakened, .health, rarities: [.legend, .ultra]),
-        eq("bi-plat-red-strike", "Platinum RED Striker", .platinum, .strike, elements: [.red]),
-        eq("bi-plat-blu-blast", "Platinum BLU Blaster", .platinum, .blast, elements: [.blue]),
-        eq("bi-plat-grn-def", "Platinum GRN Guardian", .platinum, .defense, elements: [.green]),
-        eq("bi-plat-yel-hp", "Platinum YEL Vitality", .platinum, .health, elements: [.yellow]),
-        eq("bi-plat-pur-mixed", "Platinum PUR Warrior", .platinum, .mixed, elements: [.purple]),
-        eq("bi-awaken-android", "Awakened Target: Goku", .awakened, .blast, tags: ["Android"]),
-        eq("bi-awaken-rival", "Awakened Pride of Universe 11", .awakened, .strike, tags: ["Rival Universe"]),
-        eq("bi-gold-support-hp", "Gold Protector of Allies", .gold, .health, styles: [.support, .defense]),
-        eq("bi-plat-special-melee", "Platinum I'll Defeat You!", .platinum, .special, styles: [.melee]),
-        eq("bi-plat-special-ranged", "Platinum Don't Think You Can Win!", .platinum, .special, styles: [.ranged]),
-        eq("bi-awaken-son", "Awakened Son Family Bond", .awakened, .mixed, tags: ["Son Family"]),
-        eq("bi-awaken-vegeta", "Awakened Prince's Pride", .awakened, .strike, tags: ["Vegeta Family"]),
-        eq("bi-gold-girls", "Gold Unyielding Spirit", .gold, .health, tags: ["Girls"]),
-        eq("bi-plat-gt", "Platinum GT Warrior", .platinum, .mixed, tags: ["GT"]),
-        eq("bi-awaken-po", "Awakened Overwhelming Power", .awakened, .strike, tags: ["Powerful Opponent"])
+        eq("bi-awaken-saiyan-strike", "Awakened Saike Demon", .awakened, .strike, tags: ["Saiyan"], icon: 1128),
+        eq("bi-awaken-fusion-blast", "Awakened Bond of Master and Disciple", .awakened, .blast, tags: ["Fusion Warrior"], icon: 1284),
+        eq("bi-awaken-godki-mixed", "Awakened Godly Power", .awakened, .mixed, tags: ["God Ki"], icon: 1908),
+        eq("bi-awaken-future-hp", "Awakened Hope!", .awakened, .health, tags: ["Future"], icon: 1529),
+        eq("bi-awaken-movies-strike", "Awakened I'll Make You Regret That", .awakened, .strike, tags: ["Movies"], icon: 1724),
+        eq("bi-plat-hp-any", "Platinum Healthy Body", .platinum, .health, icon: 32011),
+        eq("bi-plat-strike-any", "Platinum Ready for Battle", .platinum, .strike, icon: 1971),
+        eq("bi-plat-blast-any", "Platinum Time to Get Serious", .platinum, .blast, icon: 1754),
+        eq("bi-plat-def-any", "Platinum Unbreakable", .platinum, .defense, icon: 1658),
+        eq("bi-plat-crit-any", "Platinum Critical Strike", .platinum, .critical, icon: 1046),
+        eq("bi-gold-hp-any", "Gold Healthy Mind", .gold, .health, icon: 1026),
+        eq("bi-gold-strike-saiyan", "Gold Saiyan Pride", .gold, .strike, tags: ["Saiyan"], icon: 1037),
+        eq("bi-gold-blast-hybrid", "Gold Hybrid Blood", .gold, .blast, tags: ["Hybrid Saiyan"], icon: 1308),
+        eq("bi-gold-hp-regen", "Gold Regenerator", .gold, .health, tags: ["Regeneration"], icon: 1228),
+        eq("bi-unique-goku-ui", "Unique Ultra Instinct Sign", .unique, .special, characters: ["ul-ui-sign-goku", "ll-ui-goku"], icon: 32010),
+        eq("bi-unique-gogeta", "Unique Fusion Warrior Gogeta", .unique, .strike, characters: ["ul-ssj4-gogeta", "ll-gogeta-blue"], icon: 32004),
+        eq("bi-unique-vegito", "Unique Potara Warrior", .unique, .mixed, tags: ["Potara"], rarities: [.legend, .ultra, .legendsLimited], icon: 32008),
+        eq("bi-unique-legend-core", "Unique LEGEND Rising Core", .unique, .mixed, rarities: [.legend], icon: 1524),
+        eq("bi-awaken-legend-hp", "Awakened LEGEND Vitality", .awakened, .health, rarities: [.legend, .ultra], icon: 1779),
+        eq("bi-plat-red-strike", "Platinum RED Striker", .platinum, .strike, elements: [.red], icon: 32005),
+        eq("bi-plat-blu-blast", "Platinum BLU Blaster", .platinum, .blast, elements: [.blue], icon: 32002),
+        eq("bi-plat-grn-def", "Platinum GRN Guardian", .platinum, .defense, elements: [.green], icon: 32003),
+        eq("bi-plat-yel-hp", "Platinum YEL Vitality", .platinum, .health, elements: [.yellow], icon: 32014),
+        eq("bi-plat-pur-mixed", "Platinum PUR Warrior", .platinum, .mixed, elements: [.purple], icon: 32006),
+        eq("bi-awaken-android", "Awakened Target: Goku", .awakened, .blast, tags: ["Android"], icon: 1703),
+        eq("bi-awaken-rival", "Awakened Pride of Universe 11", .awakened, .strike, tags: ["Rival Universe"], icon: 1580),
+        eq("bi-gold-support-hp", "Gold Protector of Allies", .gold, .health, styles: [.support, .defense], icon: 1195),
+        eq("bi-plat-special-melee", "Platinum I'll Defeat You!", .platinum, .special, styles: [.melee], icon: 1371),
+        eq("bi-plat-special-ranged", "Platinum Don't Think You Can Win!", .platinum, .special, styles: [.ranged], icon: 1380),
+        eq("bi-awaken-son", "Awakened Son Family Bond", .awakened, .mixed, tags: ["Son Family"], icon: 1382),
+        eq("bi-awaken-vegeta", "Awakened Prince's Pride", .awakened, .strike, tags: ["Vegeta Family"], icon: 2106),
+        eq("bi-gold-girls", "Gold Unyielding Spirit", .gold, .health, tags: ["Girls"], icon: 1075),
+        eq("bi-plat-gt", "Platinum GT Warrior", .platinum, .mixed, tags: ["GT"], icon: 30012),
+        eq("bi-awaken-po", "Awakened Overwhelming Power", .awakened, .strike, tags: ["Powerful Opponent"], icon: 1947)
     ]
 
     private static func eq(_ id: String,
@@ -131,11 +142,13 @@ enum EquipmentCatalog {
                            elements: [ElementType] = [],
                            rarities: [Rarity] = [],
                            characters: [String] = [],
-                           styles: [BattleStyle] = []) -> AssignableEquip {
+                           styles: [BattleStyle] = [],
+                           icon: Int) -> AssignableEquip {
         AssignableEquip(id: id, name: name, rank: rank, focus: focus,
                         requiredTags: tags, requiredElements: elements,
                         requiredRarities: rarities, requiredCharacterIDs: characters,
-                        requiredStyles: styles, source: "Catalogue intégré", imageURL: nil)
+                        requiredStyles: styles, source: "Catalogue intégré",
+                        imageURL: "https://dblegends.net/assets/equips/EqIco_\(icon).webp")
     }
 
     static func canEquip(_ equip: AssignableEquip, character: DBLCharacter) -> Bool {
@@ -193,7 +206,7 @@ enum EquipmentCatalog {
                 requiredCharacterIDs: [],
                 requiredStyles: [],
                 source: "dblegends.net",
-                imageURL: net.imageURL
+                imageURL: net.imageURL ?? "https://dblegends.net/assets/equips/EqIco_\(net.id).webp"
             ))
         }
         return items
