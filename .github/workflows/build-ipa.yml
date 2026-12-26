@@ -44,6 +44,19 @@ jobs:
           xcodegen generate
           xcodebuild -list -project DBLTeamBuilder.xcodeproj
 
+      - name: Audit synergie et combinaisons
+        run: |
+          swiftc -O -parse-as-library \
+            Sources/Models.swift \
+            Sources/SynergyEngine.swift \
+            Sources/AutoBuilder.swift \
+            Sources/EquipmentCatalog.swift \
+            Sources/CharacterDatabase.swift \
+            Sources/DBLegendsNetService.swift \
+            Tests/SynergyAudit.swift \
+            -o /tmp/synergy-audit
+          /tmp/synergy-audit
+
       - name: Compiler (sans signature)
         run: |
           xcodebuild \

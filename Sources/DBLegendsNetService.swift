@@ -193,7 +193,7 @@ enum DBLegendsHTML {
         switch token {
         case "ULTRA", "UL": return .ultra
         case "EXTREME", "EX": return .extreme
-        case "HERO": return .extreme
+        case "HERO", "HE": return .hero
         default: return legendsLimited ? .legendsLimited : .sparking
         }
     }
@@ -668,7 +668,9 @@ enum EquipmentSynergy {
         guard let cache = cache else { return [] }
         let s = sides(for: character, cache: cache)
         guard !s.isEmpty else { return [] }
-        return Array(cache.equipment.filter { canEquip(sides: s, equipment: $0) }.prefix(limit))
+        let matched = cache.equipment.filter { canEquip(sides: s, equipment: $0) }
+        if limit <= 0 || matched.count <= limit { return matched }
+        return Array(matched.prefix(limit))
     }
 }
 

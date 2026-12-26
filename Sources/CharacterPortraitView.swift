@@ -73,11 +73,14 @@ struct CharacterPortraitView: View {
 
     var body: some View {
         ZStack {
-            fallback
             if let image = image {
+                LinearGradient(colors: [Color.black.opacity(0.55), (character?.rarity.color ?? .gray).opacity(0.35)],
+                               startPoint: .top, endPoint: .bottom)
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
+            } else {
+                fallback
             }
         }
         .frame(width: size, height: size)

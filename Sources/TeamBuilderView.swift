@@ -321,12 +321,16 @@ struct TeamBuilderView: View {
                     store.createTeam()
                 } label: {
                     Label("Nouvelle", systemImage: "plus")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 Button {
                     renameText = team?.name ?? ""
                     showRename = true
                 } label: {
                     Label("Renommer", systemImage: "pencil")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 Button {
                     if var t = team {
@@ -335,6 +339,8 @@ struct TeamBuilderView: View {
                     }
                 } label: {
                     Label("Sauver", systemImage: "square.and.arrow.down")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 Spacer()
                 Button(role: .destructive) {
@@ -345,6 +351,9 @@ struct TeamBuilderView: View {
             }
             .font(.footnote.weight(.semibold))
             .buttonStyle(.bordered)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .labelStyle(.titleAndIcon)
         }
         .dblCard()
     }
@@ -609,12 +618,6 @@ struct SlotCard: View {
                             ForEach(Array(equips.enumerated()), id: \.offset) { pair in
                                 EquipmentIconView(imageURL: pair.element?.imageURL, size: 22, rank: pair.element?.rank ?? .other)
                             }
-                        }
-                        ForEach(Array(equips.enumerated()), id: \.offset) { pair in
-                            Text(pair.element?.name ?? "—")
-                                .font(.system(size: 8))
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -91,8 +91,7 @@ struct TeamAnalysis: Hashable {
 enum SynergyEngine {
 
     static func sameTag(_ a: String, _ b: String) -> Bool {
-        a.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            == b.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        DBLCharacter.canonicalTag(a) == DBLCharacter.canonicalTag(b)
     }
 
     static func tagsIntersect(_ tags: [String], _ targets: [String]) -> Bool {
@@ -127,7 +126,7 @@ enum SynergyEngine {
                 let sourceIsLeader = source.index == 0
 
                 // --- Capacité Z ---
-                let tagMatch = tagsIntersect(receiver.character.tags, source.character.zAbility.targetTags)
+                let tagMatch = source.character.zAbility.applies(to: receiver.character)
                 // Règle du Leader : le Leader donne sa Capacité Z à tous ses coéquipiers sans
                 // condition de tag, et reçoit celles de tous ses coéquipiers sans condition de tag.
                 let leaderBypass = receiverIsLeader || sourceIsLeader
@@ -153,9 +152,7 @@ enum SynergyEngine {
                 // --- Capacité Zenkai ---
                 // Conditions strictes : élément ET tag. Le slot Leader ne contourne PAS ces conditions.
                 if let zk = source.character.zenkaiAbility {
-                    let elementOK = receiver.character.element == zk.targetElement
-                    let tagOK = receiver.character.hasTag(zk.targetTag)
-                    if elementOK && tagOK && !zk.buffs.isZero {
+                    if zk.applies(to: receiver.character) && !zk.buffs.isZero {
                         total += zk.buffs
                         zkCount += 1
                         sources.append(ReceivedBuff(id: "zk-\(receiver.index)-\(source.index)",
@@ -266,11 +263,9 @@ enum SynergyEngine {
         }
         for source in filled {
             guard let zk = source.character.zenkaiAbility else { continue }
-            let beneficiaries = filled.filter {
-                $0.character.id != source.character.id
-                    && $0.character.element == zk.targetElement
-                    && $0.character.hasTag(zk.targetTag)
-            }
+                    let beneficiaries = filled.filter {
+                        $0.character.id != source.character.id && zk.applies(to: $0.character)
+                    }
             if beneficiaries.isEmpty {
                 tips.append("Le Zenkai de \(source.character.name) ne profite à personne (cible : \(zk.targetElement.shortName) + \(zk.targetTag)).")
             }

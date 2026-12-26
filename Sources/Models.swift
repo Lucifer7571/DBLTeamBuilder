@@ -83,7 +83,7 @@ enum ElementType: String, Codable, CaseIterable, Identifiable, Hashable {
 
 enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
     /// LEGEND (LR) : rareté sommet ajoutée le 11 février 2026, distincte de LL et ULTRA.
-    case legend, ultra, legendsLimited, sparking, extreme
+    case legend, ultra, legendsLimited, sparking, extreme, hero
 
     var id: String { rawValue }
 
@@ -94,6 +94,7 @@ enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
         case .legendsLimited: return "Legends Limited"
         case .sparking: return "Sparking"
         case .extreme: return "Extreme"
+        case .hero: return "Hero"
         }
     }
 
@@ -104,6 +105,7 @@ enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
         case .legendsLimited: return "LL"
         case .sparking: return "SP"
         case .extreme: return "EX"
+        case .hero: return "HE"
         }
     }
 
@@ -115,6 +117,7 @@ enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
         case .legendsLimited: return 2
         case .sparking: return 3
         case .extreme: return 4
+        case .hero: return 5
         }
     }
 
@@ -125,6 +128,7 @@ enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
         case .legendsLimited: return Color(red: 0.98, green: 0.72, blue: 0.20)
         case .sparking: return Color(red: 0.55, green: 0.80, blue: 1.00)
         case .extreme: return Color(red: 0.70, green: 0.70, blue: 0.75)
+        case .hero: return Color(red: 0.45, green: 0.85, blue: 0.55)
         }
     }
 
@@ -241,15 +245,24 @@ func formatPercent(_ value: Double) -> String {
 /// Capacité Z : s'applique aux coéquipiers possédant au moins un des tags ciblés.
 struct ZAbility: Codable, Hashable {
     var targetTags: [String]
+    /// Cibles par couleur, ex. la Capacité Z de Hit (PUR ou RED).
+    var targetElements: [ElementType]?
     var buffs: StatBuff
     var description: String
 
-    init(targetTags: [String], buffs: StatBuff, description: String = "") {
+    init(targetTags: [String], buffs: StatBuff, description: String = "", targetElements: [ElementType]? = nil) {
         self.targetTags = targetTags
+        self.targetElements = targetElements
         self.buffs = buffs
         self.description = description.isEmpty
-            ? "\(buffs.summary) pour \(targetTags.joined(separator: " ou "))"
+            ? "\(buffs.summary) pour \((targetTags + (targetElements ?? []).map(\.shortName)).joined(separator: " ou "))"
             : description
+    }
+
+    func applies(to character: DBLCharacter) -> Bool {
+        if SynergyEngine.tagsIntersect(character.tags, targetTags) { return true }
+        if let targetElements, targetElements.contains(character.element) { return true }
+        return false
     }
 }
 
@@ -258,16 +271,26 @@ struct ZAbility: Codable, Hashable {
 struct ZenkaiAbility: Codable, Hashable {
     var targetElement: ElementType
     var targetTag: String
+    /// Certaines Capacités Zenkai ciblent une rareté (ex. Raditz : BLU + EXTREME) au lieu d'un tag.
+    var targetRarity: Rarity?
     var buffs: StatBuff
     var description: String
 
-    init(targetElement: ElementType, targetTag: String, buffs: StatBuff, description: String = "") {
+    init(targetElement: ElementType, targetTag: String, buffs: StatBuff, description: String = "", targetRarity: Rarity? = nil) {
         self.targetElement = targetElement
         self.targetTag = targetTag
+        self.targetRarity = targetRarity
         self.buffs = buffs
         self.description = description.isEmpty
-            ? "\(buffs.summary) pour \(targetElement.shortName) + \(targetTag)"
+            ? "\(buffs.summary) pour \(targetElement.shortName) + \(targetTag.isEmpty ? (targetRarity?.shortName ?? "") : targetTag)"
             : description
+    }
+
+    func applies(to character: DBLCharacter) -> Bool {
+        guard character.element == targetElement else { return false }
+        if let targetRarity { return character.rarity == targetRarity }
+        guard !targetTag.isEmpty else { return false }
+        return character.hasTag(targetTag)
     }
 }
 
@@ -325,8 +348,20 @@ struct DBLCharacter: Identifiable, Codable, Hashable {
 
     /// Vrai si le personnage possède ce tag (comparaison insensible à la casse).
     func hasTag(_ tag: String) -> Bool {
-        let needle = tag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return tags.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == needle }
+        let needle = Self.canonicalTag(tag)
+        if tags.contains(where: { Self.canonicalTag($0) == needle }) { return true }
+        if Self.canonicalTag(code) == needle { return true }
+        return false
+    }
+
+    static func canonicalTag(_ tag: String) -> String {
+        let raw = tag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch raw {
+        case "movies", "sagas from the movies": return "movies"
+        case "vegeta family", "vegeta clan": return "vegeta clan"
+        case "majin buu saga", "majin buu saga (z)": return "majin buu saga"
+        default: return raw
+        }
     }
 
     /// Personnage "banc HP" : sa Capacité Z ou Zenkai donne du Max Health.
