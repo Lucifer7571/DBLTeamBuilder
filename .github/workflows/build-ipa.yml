@@ -64,6 +64,9 @@ jobs:
           APP="build/Build/Products/Release-iphoneos/DBLTeamBuilder.app"
           test -d "$APP"
           test -f "$APP/DBLTeamBuilder"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist" | grep -q 'DBL Team Builder'
+          /usr/libexec/PlistBuddy -c 'Print :NSPhotoLibraryUsageDescription' "$APP/Info.plist" | grep -q 'vidéo'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP/Info.plist" | grep -q 'dblteambuilder'
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -r DBLTeamBuilder.ipa Payload
