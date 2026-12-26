@@ -142,8 +142,8 @@ enum AutoBuilder {
         }
 
         let proof = makeProof(slots: best.slots, analysis: analysis, coreTag: best.coreTag)
-        var notes = [resolved.usedBox ? "Source : Ma Box." : "Source : toute la base."]
-        if let fallback = resolved.note { notes.insert(fallback, at: 0) }
+        var notes = [usedBox ? "Source : Ma Box." : "Source : toute la base."]
+        if let fallback = fallbackNote { notes.insert(fallback, at: 0) }
         notes.append("Bonus de Capacité exact : \(formatExact(analysis.abilityBonus)) · Synergie \(analysis.synergyScore)/100.")
         notes.append(proof.leaderReason)
         notes.append(contentsOf: proof.slotReasons)
@@ -154,8 +154,8 @@ enum AutoBuilder {
         return AutoBuildResult(memberIds: best.slots.map(\.id),
                                slotEquips: slotEquips,
                                notes: notes,
-                               usedBox: resolved.usedBox,
-                               fallbackNote: resolved.note,
+                               usedBox: usedBox,
+                               fallbackNote: fallbackNote,
                                analysis: analysis,
                                equipNotes: equipNotes,
                                proof: proof)
