@@ -44,7 +44,7 @@ Sans XcodeGen, crée un projet iOS App SwiftUI nommé `DBLTeamBuilder`, supprime
 ### Option B — GitHub Actions
 
 1. Envoie le projet à la racine d'un dépôt GitHub (`project.yml`, `Sources/`, `Info.plist`, `.github/workflows/build-ipa.yml`).
-2. Un push sur `main` lance automatiquement **Build DBLTeamBuilder IPA** (runner `macos-15`, Xcode 16.4). Tu peux aussi ouvrir l'onglet **Actions** > **Build DBLTeamBuilder IPA** > **Run workflow**.
+2. Un push sur `main` lance automatiquement **Build DBLTeamBuilder IPA** (runner `macos-15-intel`, Xcode 16.4). Tu peux aussi ouvrir l'onglet **Actions** > **Build DBLTeamBuilder IPA** > **Run workflow**.
 3. Télécharge l'artefact `DBLTeamBuilder-ipa`.
 
 L'IPA produit n'est **pas signé**. Il faut le signer avec ton outil d'installation avant de l'installer sur l'iPhone.
