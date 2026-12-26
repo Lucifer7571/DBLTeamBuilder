@@ -1,0 +1,66 @@
+name: Build DBLTeamBuilder IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # macos-14 was retired on 2 Nov 2026; macos-15 is the current hosted Mac image
+    # with Xcode 16.4 as default, which can still target iOS 16.
+    runs-on: macos-15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Sélectionner Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Installer XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Générer le projet Xcode
+        run: |
+          xcodegen generate
+          xcodebuild -list -project DBLTeamBuilder.xcodeproj
+
+      - name: Compiler (sans signature)
+        run: |
+          xcodebuild \
+            -project DBLTeamBuilder.xcodeproj \
+            -scheme DBLTeamBuilder \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Créer l'IPA non signé
+        run: |
+          APP="build/Build/Products/Release-iphoneos/DBLTeamBuilder.app"
+          test -d "$APP"
+          test -f "$APP/DBLTeamBuilder"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r DBLTeamBuilder.ipa Payload
+          unzip -l DBLTeamBuilder.ipa
+
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DBLTeamBuilder-ipa
+          path: DBLTeamBuilder.ipa
+          if-no-files-found: error

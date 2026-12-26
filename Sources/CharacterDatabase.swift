@@ -1,0 +1,517 @@
+import Foundation
+import Combine
+
+// MARK: - Tags connus
+
+enum DBLTags {
+    static let all: [String] = [
+        "Saiyan", "Fusion Warrior", "Son Family", "Vegeta Family", "God Ki", "Future",
+        "Hybrid Saiyan", "GT", "Powerful Opponent", "Movies", "Regeneration", "Universe Rep",
+        "Super Warrior", "Android", "Rival Universe", "Frieza Force", "Lineage of Evil",
+        "Girls", "Majin Buu Saga", "Super Saiyan", "Super Saiyan 2", "Super Saiyan 3",
+        "Super Saiyan 4", "Super Saiyan God SS", "Potara", "Fusion", "Daima", "Mini"
+    ]
+}
+
+// MARK: - Roster intégré
+
+enum CharacterDatabase {
+
+    // Raccourcis de construction
+    private static func z(_ tags: [String], sa: Double = 0, ba: Double = 0, sd: Double = 0, bd: Double = 0, hp: Double = 0, cr: Double = 0) -> ZAbility {
+        ZAbility(targetTags: tags, buffs: StatBuff(strikeAttack: sa, blastAttack: ba, strikeDefense: sd, blastDefense: bd, maxHealth: hp, critical: cr))
+    }
+
+    private static func zk(_ element: ElementType, _ tag: String, sa: Double = 0, ba: Double = 0, sd: Double = 0, bd: Double = 0, hp: Double = 0, cr: Double = 0) -> ZenkaiAbility {
+        ZenkaiAbility(targetElement: element, targetTag: tag, buffs: StatBuff(strikeAttack: sa, blastAttack: ba, strikeDefense: sd, blastDefense: bd, maxHealth: hp, critical: cr))
+    }
+
+    private static let strikeEquips = ["Équipement Strike Attack / Strike Defense", "Équipement Critical", "Équipement dégâts Strike"]
+    private static let blastEquips = ["Équipement Blast Attack / Blast Defense", "Équipement Critical", "Équipement dégâts Blast"]
+    private static let defenseEquips = ["Équipement Max Health", "Équipement Strike & Blast Defense", "Équipement réduction des dégâts"]
+    private static let benchEquips = ["Équipement Max Health", "Équipement défensif", "Équipement utilitaire (banc)"]
+
+    /// Roster de départ (~30 unités). Les valeurs de Capacité Z / Zenkai sont des valeurs
+    /// indicatives de niveau maximum ; ajoute tes propres unités ou variantes via
+    /// « Créer un perso personnalisé ».
+    static let builtIn: [DBLCharacter] = [
+        // MARK: ULTRA
+        DBLCharacter(id: "ul-ssj4-gogeta", code: "UL-SSJ4-GOGETA", name: "ULTRA Super Saiyan 4 Gogeta",
+                     rarity: .ultra, element: .purple, style: .melee,
+                     tags: ["Saiyan", "GT", "Fusion Warrior", "Fusion", "Super Saiyan 4"],
+                     zAbility: z(["Fusion Warrior", "GT"], sa: 42, ba: 42),
+                     ultraAbilityTag: "Fusion Warrior", recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ul-vegito-blue", code: "UL-VEGITO-BLUE", name: "ULTRA Super Saiyan God SS Vegito",
+                     rarity: .ultra, element: .red, style: .melee,
+                     tags: ["Saiyan", "Future", "Potara", "Fusion Warrior", "Fusion", "God Ki", "Super Saiyan God SS"],
+                     zAbility: z(["Fusion Warrior", "Future"], sa: 42, sd: 42),
+                     ultraAbilityTag: "Fusion Warrior", recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ul-ui-sign-goku", code: "UL-UI-SIGN", name: "ULTRA Ultra Instinct -Sign- Goku",
+                     rarity: .ultra, element: .yellow, style: .ranged,
+                     tags: ["Saiyan", "Son Family", "God Ki", "Universe Rep", "Rival Universe"],
+                     zAbility: z(["Universe Rep", "Son Family", "God Ki"], sa: 40, ba: 40),
+                     ultraAbilityTag: "Universe Rep", recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "ul-ssj2-gohan", code: "UL-SSJ2-GOHAN", name: "ULTRA Super Saiyan 2 Gohan (Youth)",
+                     rarity: .ultra, element: .green, style: .ranged,
+                     tags: ["Hybrid Saiyan", "Son Family", "Super Saiyan 2"],
+                     zAbility: z(["Hybrid Saiyan", "Son Family"], ba: 42, bd: 42),
+                     ultraAbilityTag: "Hybrid Saiyan", recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "ul-golden-frieza", code: "UL-GOLDEN-FRIEZA", name: "ULTRA Golden Frieza",
+                     rarity: .ultra, element: .purple, style: .melee,
+                     tags: ["Frieza Force", "Lineage of Evil", "Powerful Opponent", "Movies"],
+                     zAbility: z(["Powerful Opponent", "Movies"], sa: 42, sd: 42),
+                     ultraAbilityTag: "Powerful Opponent", recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ul-super-vegito", code: "UL-SUPER-VEGITO", name: "ULTRA Super Vegito",
+                     rarity: .ultra, element: .yellow, style: .defense,
+                     tags: ["Saiyan", "Potara", "Fusion Warrior", "Fusion", "Majin Buu Saga"],
+                     zAbility: z(["Fusion Warrior", "Saiyan"], sd: 40, bd: 40),
+                     ultraAbilityTag: "Fusion Warrior", recommendedEquips: defenseEquips),
+
+        // MARK: Legends Limited
+        DBLCharacter(id: "ll-ui-goku", code: "LL-UI-GOKU", name: "LL Ultra Instinct Goku",
+                     rarity: .legendsLimited, element: .red, style: .melee,
+                     tags: ["Saiyan", "Son Family", "God Ki", "Universe Rep", "Rival Universe"],
+                     zAbility: z(["Son Family", "God Ki", "Universe Rep"], sa: 40, ba: 40),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ll-gogeta-blue", code: "LL-GOGETA-BLUE", name: "LL Super Saiyan God SS Gogeta",
+                     rarity: .legendsLimited, element: .green, style: .melee,
+                     tags: ["Saiyan", "Fusion Warrior", "Fusion", "God Ki", "Super Saiyan God SS", "Movies"],
+                     zAbility: z(["Fusion Warrior", "Movies", "God Ki"], sa: 38, ba: 38),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ll-future-gohan", code: "LL-FUTURE-GOHAN", name: "LL Gohan (Future)",
+                     rarity: .legendsLimited, element: .yellow, style: .defense,
+                     tags: ["Hybrid Saiyan", "Son Family", "Future"],
+                     zAbility: z(["Future", "Hybrid Saiyan", "Son Family"], sd: 35, bd: 35, hp: 20),
+                     recommendedEquips: defenseEquips),
+
+        DBLCharacter(id: "ll-majin-vegeta", code: "LL-MAJIN-VEGETA", name: "LL Majin Vegeta",
+                     rarity: .legendsLimited, element: .purple, style: .melee,
+                     tags: ["Saiyan", "Vegeta Family", "Powerful Opponent", "Majin Buu Saga"],
+                     zAbility: z(["Vegeta Family", "Powerful Opponent", "Saiyan"], sa: 40, sd: 35),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ll-ssj4-goku", code: "LL-SSJ4-GOKU", name: "LL Super Saiyan 4 Goku",
+                     rarity: .legendsLimited, element: .red, style: .melee,
+                     tags: ["Saiyan", "Son Family", "GT", "Super Saiyan 4"],
+                     zAbility: z(["GT", "Son Family", "Saiyan"], sa: 40, ba: 35),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "ll-ssj2-gohan-youth", code: "LL-SSJ2-GOHAN", name: "LL Super Saiyan 2 Gohan (Youth)",
+                     rarity: .legendsLimited, element: .blue, style: .ranged,
+                     tags: ["Hybrid Saiyan", "Son Family", "Super Saiyan 2"],
+                     zAbility: z(["Hybrid Saiyan", "Son Family"], ba: 40, bd: 35),
+                     recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "ll-jiren", code: "LL-JIREN", name: "LL Jiren",
+                     rarity: .legendsLimited, element: .red, style: .defense,
+                     tags: ["Rival Universe", "Universe Rep", "Powerful Opponent"],
+                     zAbility: z(["Rival Universe", "Powerful Opponent"], sd: 38, bd: 38),
+                     recommendedEquips: defenseEquips),
+
+        DBLCharacter(id: "ll-android-17", code: "LL-SUPER-17", name: "LL Super #17",
+                     rarity: .legendsLimited, element: .green, style: .ranged,
+                     tags: ["Android", "GT", "Regeneration", "Fusion"],
+                     zAbility: z(["Android", "GT", "Regeneration"], ba: 38, bd: 35),
+                     recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "ll-fused-zamasu", code: "LL-FUSED-ZAMASU", name: "LL Fused Zamasu",
+                     rarity: .legendsLimited, element: .blue, style: .ranged,
+                     tags: ["Future", "God Ki", "Regeneration", "Powerful Opponent", "Fusion"],
+                     zAbility: z(["Future", "God Ki", "Regeneration"], ba: 38, sd: 35),
+                     recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "ll-broly", code: "LL-BROLY", name: "LL Broly (DBS)",
+                     rarity: .legendsLimited, element: .purple, style: .melee,
+                     tags: ["Saiyan", "Powerful Opponent", "Movies"],
+                     zAbility: z(["Movies", "Powerful Opponent", "Saiyan"], sa: 40, sd: 35),
+                     recommendedEquips: strikeEquips),
+
+        // MARK: Sparking / bancs Zenkai
+        DBLCharacter(id: "zk-ssj3-goku-grn", code: "SP-SSJ3-GOKU-GRN", name: "Super Saiyan 3 Goku (GRN, Zenkai)",
+                     rarity: .sparking, element: .green, style: .melee,
+                     tags: ["Saiyan", "Son Family", "Super Saiyan 3"],
+                     zAbility: z(["Saiyan", "Son Family"], sa: 30, ba: 25),
+                     zenkaiAbility: zk(.green, "Saiyan", sa: 35, ba: 30),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "zk-super-vegito-pur", code: "SP-SUPER-VEGITO-PUR", name: "Super Vegito (PUR, Zenkai)",
+                     rarity: .sparking, element: .purple, style: .defense,
+                     tags: ["Saiyan", "Potara", "Fusion Warrior", "Fusion", "Majin Buu Saga"],
+                     zAbility: z(["Fusion Warrior", "Saiyan"], sd: 30, bd: 30),
+                     zenkaiAbility: zk(.purple, "Fusion Warrior", sd: 30, bd: 30, hp: 20),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "zk-bardock-blu", code: "SP-BARDOCK-BLU", name: "Bardock (BLU, Zenkai)",
+                     rarity: .sparking, element: .blue, style: .melee,
+                     tags: ["Saiyan", "Super Saiyan"],
+                     zAbility: z(["Saiyan"], sa: 28, sd: 25),
+                     zenkaiAbility: zk(.blue, "Saiyan", sa: 35, sd: 25),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "zk-ssj2-gohan-red", code: "SP-SSJ2-GOHAN-RED", name: "Super Saiyan 2 Gohan (RED, Zenkai)",
+                     rarity: .sparking, element: .red, style: .ranged,
+                     tags: ["Hybrid Saiyan", "Son Family", "Super Saiyan 2"],
+                     zAbility: z(["Hybrid Saiyan", "Son Family"], ba: 30, bd: 25),
+                     zenkaiAbility: zk(.red, "Hybrid Saiyan", ba: 35, bd: 25),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "zk-broly-blu", code: "SP-BROLY-BLU", name: "Broly (BLU, Zenkai)",
+                     rarity: .sparking, element: .blue, style: .melee,
+                     tags: ["Saiyan", "Powerful Opponent", "Movies"],
+                     zAbility: z(["Powerful Opponent", "Movies"], sa: 30, sd: 25),
+                     zenkaiAbility: zk(.blue, "Powerful Opponent", sa: 35, sd: 25),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "zk-zamasu-pur", code: "SP-ZAMASU-PUR", name: "Zamasu (PUR, Zenkai)",
+                     rarity: .sparking, element: .purple, style: .ranged,
+                     tags: ["Future", "God Ki", "Regeneration"],
+                     zAbility: z(["Future", "God Ki", "Regeneration"], ba: 28, bd: 25),
+                     zenkaiAbility: zk(.purple, "Future", ba: 30, bd: 25, hp: 15),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "zk-gotenks-yel", code: "SP-GOTENKS-YEL", name: "Gotenks (YEL, Zenkai) — banc HP",
+                     rarity: .sparking, element: .yellow, style: .ranged,
+                     tags: ["Fusion Warrior", "Fusion", "Hybrid Saiyan", "Son Family"],
+                     zAbility: z(["Fusion Warrior", "Hybrid Saiyan"], hp: 30),
+                     zenkaiAbility: zk(.yellow, "Fusion Warrior", sa: 25, ba: 25, hp: 20),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "sp-shallot", code: "SP-SHALLOT", name: "Shallot (banc HP)",
+                     rarity: .sparking, element: .blue, style: .melee,
+                     tags: ["Saiyan", "Super Warrior"],
+                     zAbility: z(["Saiyan", "Super Warrior"], sd: 15, bd: 15, hp: 25),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "ex-pan", code: "EX-PAN", name: "Pan (EX, banc HP)",
+                     rarity: .extreme, element: .yellow, style: .support,
+                     tags: ["Hybrid Saiyan", "Son Family", "Girls", "GT"],
+                     zAbility: z(["Hybrid Saiyan", "Girls", "GT"], hp: 28),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "ex-mai", code: "EX-MAI", name: "Mai (EX, banc HP)",
+                     rarity: .extreme, element: .green, style: .support,
+                     tags: ["Future", "Girls"],
+                     zAbility: z(["Future", "Girls"], hp: 28),
+                     recommendedEquips: benchEquips),
+
+        DBLCharacter(id: "sp-android-21", code: "SP-ANDROID-21", name: "Android #21",
+                     rarity: .sparking, element: .red, style: .ranged,
+                     tags: ["Android", "Regeneration", "Girls", "Powerful Opponent"],
+                     zAbility: z(["Regeneration", "Android", "Girls"], ba: 32, hp: 18),
+                     recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "sp-hit", code: "SP-HIT", name: "Hit",
+                     rarity: .sparking, element: .purple, style: .melee,
+                     tags: ["Rival Universe", "Universe Rep"],
+                     zAbility: z(["Rival Universe", "Universe Rep"], sa: 32, sd: 28),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "sp-baby-vegeta", code: "SP-BABY-VEGETA", name: "Super Baby 2",
+                     rarity: .sparking, element: .green, style: .ranged,
+                     tags: ["GT", "Regeneration", "Powerful Opponent"],
+                     zAbility: z(["GT", "Regeneration", "Powerful Opponent"], ba: 32, bd: 28),
+                     recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "sp-ssj-trunks-future", code: "SP-SSJ-TRUNKS-FUTURE", name: "Super Saiyan Trunks (Future)",
+                     rarity: .sparking, element: .blue, style: .melee,
+                     tags: ["Hybrid Saiyan", "Future", "Vegeta Family", "Super Saiyan"],
+                     zAbility: z(["Future", "Hybrid Saiyan", "Vegeta Family"], sa: 30, sd: 25, hp: 15),
+                     recommendedEquips: strikeEquips),
+    ]
+
+    /// Équipe d'exemple créée au premier lancement.
+    static let sampleTeamSlots: [String] = [
+        "ul-ssj4-gogeta", "ul-vegito-blue", "ll-gogeta-blue",
+        "zk-gotenks-yel", "zk-super-vegito-pur", "ex-pan"
+    ]
+}
+
+// MARK: - Persistance
+
+enum TeamPersistence {
+    static let customKey = "dblteambuilder.customCharacters"
+    static let teamsKey = "dblteambuilder.savedTeams"
+    static let activeTeamKey = "dblteambuilder.activeTeamID"
+    static let hudFlagKey = "dblteambuilder.openHUD"
+    static let ownedKey = "dblteambuilder.ownedCharacters"
+
+    /// Fichier de cache local des données synchronisées depuis dblegends.net.
+    static var syncedCacheURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let dir = base.appendingPathComponent("DBLTeamBuilder", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("dblegends-cache.json")
+    }
+
+    static func loadSyncedCharacters() -> [DBLCharacter] {
+        guard let data = try? Data(contentsOf: syncedCacheURL),
+              let cache = try? JSONDecoder().decode(DBLegendsCache.self, from: data) else { return [] }
+        return cache.characters.map { $0.asDBLCharacter() }
+    }
+
+    static func loadOwnedIDs() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: ownedKey) ?? [])
+    }
+
+    static func saveOwnedIDs(_ ids: Set<String>) {
+        UserDefaults.standard.set(Array(ids).sorted(), forKey: ownedKey)
+    }
+
+    static func loadCustomCharacters() -> [DBLCharacter] {
+        guard let data = UserDefaults.standard.data(forKey: customKey) else { return [] }
+        return (try? JSONDecoder().decode([DBLCharacter].self, from: data)) ?? []
+    }
+
+    static func saveCustomCharacters(_ characters: [DBLCharacter]) {
+        if let data = try? JSONEncoder().encode(characters) {
+            UserDefaults.standard.set(data, forKey: customKey)
+        }
+    }
+
+    static func loadTeams() -> [SavedTeam] {
+        guard let data = UserDefaults.standard.data(forKey: teamsKey) else { return [] }
+        return (try? JSONDecoder().decode([SavedTeam].self, from: data)) ?? []
+    }
+
+    static func saveTeams(_ teams: [SavedTeam]) {
+        if let data = try? JSONEncoder().encode(teams) {
+            UserDefaults.standard.set(data, forKey: teamsKey)
+        }
+    }
+
+    static func loadActiveTeamID() -> UUID? {
+        guard let raw = UserDefaults.standard.string(forKey: activeTeamKey) else { return nil }
+        return UUID(uuidString: raw)
+    }
+
+    static func saveActiveTeamID(_ id: UUID?) {
+        if let id { UserDefaults.standard.set(id.uuidString, forKey: activeTeamKey) }
+        else { UserDefaults.standard.removeObject(forKey: activeTeamKey) }
+    }
+
+    /// Tous les personnages (intégrés + synchronisés dblegends.net + personnalisés),
+    /// lisible hors de l'interface (App Intents).
+    static func allCharacters() -> [DBLCharacter] {
+        CharacterDatabase.builtIn + loadSyncedCharacters() + loadCustomCharacters()
+    }
+
+    static func activeTeam() -> SavedTeam? {
+        let teams = loadTeams()
+        if let id = loadActiveTeamID(), let team = teams.first(where: { $0.id == id }) { return team }
+        return teams.first
+    }
+}
+
+// MARK: - Store observable
+
+@MainActor
+final class CharacterStore: ObservableObject {
+    @Published private(set) var customCharacters: [DBLCharacter] = []
+    /// Personnages importés depuis dblegends.net (cache local, disponible hors ligne).
+    @Published private(set) var syncedCharacters: [DBLCharacter] = []
+    /// « Ma Box » : identifiants des personnages possédés.
+    @Published private(set) var ownedIDs: Set<String> = []
+    @Published private(set) var teams: [SavedTeam] = []
+    @Published var activeTeamID: UUID? {
+        didSet { TeamPersistence.saveActiveTeamID(activeTeamID) }
+    }
+
+    init() {
+        customCharacters = TeamPersistence.loadCustomCharacters()
+        syncedCharacters = TeamPersistence.loadSyncedCharacters()
+        ownedIDs = TeamPersistence.loadOwnedIDs()
+        teams = TeamPersistence.loadTeams()
+        if teams.isEmpty {
+            let sample = SavedTeam(name: "Fusion Warrior",
+                                   leaderId: CharacterDatabase.sampleTeamSlots.first,
+                                   memberIds: CharacterDatabase.sampleTeamSlots)
+            teams = [sample]
+            TeamPersistence.saveTeams(teams)
+        }
+        let stored = TeamPersistence.loadActiveTeamID()
+        if let stored, teams.contains(where: { $0.id == stored }) {
+            activeTeamID = stored
+        } else {
+            activeTeamID = teams.first?.id
+        }
+    }
+
+    var allCharacters: [DBLCharacter] {
+        CharacterDatabase.builtIn + syncedCharacters + customCharacters
+    }
+
+    /// Recharge les personnages synchronisés depuis le cache disque.
+    func reloadSyncedCharacters() {
+        syncedCharacters = TeamPersistence.loadSyncedCharacters()
+    }
+
+    // MARK: Ma Box
+
+    func isOwned(_ id: String) -> Bool { ownedIDs.contains(id) }
+
+    func setOwned(_ id: String, _ owned: Bool) {
+        if owned { ownedIDs.insert(id) } else { ownedIDs.remove(id) }
+        TeamPersistence.saveOwnedIDs(ownedIDs)
+    }
+
+    func toggleOwned(_ id: String) {
+        setOwned(id, !ownedIDs.contains(id))
+    }
+
+    func addToBox(_ ids: [String]) {
+        ownedIDs.formUnion(ids)
+        TeamPersistence.saveOwnedIDs(ownedIDs)
+    }
+
+    var ownedCount: Int {
+        allCharacters.filter { ownedIDs.contains($0.id) }.count
+    }
+
+    func character(id: String?) -> DBLCharacter? {
+        guard let id, !id.isEmpty else { return nil }
+        return allCharacters.first { $0.id == id }
+    }
+
+    var activeTeam: SavedTeam? {
+        if let activeTeamID, let team = teams.first(where: { $0.id == activeTeamID }) { return team }
+        return teams.first
+    }
+
+    /// Personnages de l'équipe active, dans l'ordre des slots (nil = slot vide).
+    func members(of team: SavedTeam) -> [DBLCharacter?] {
+        team.slots.map { character(id: $0) }
+    }
+
+    // MARK: Équipes
+
+    @discardableResult
+    func createTeam(name: String? = nil) -> SavedTeam {
+        let team = SavedTeam(name: name ?? "Équipe \(teams.count + 1)")
+        teams.append(team)
+        persistTeams()
+        activeTeamID = team.id
+        return team
+    }
+
+    func updateTeam(_ team: SavedTeam) {
+        guard let index = teams.firstIndex(where: { $0.id == team.id }) else { return }
+        var copy = team
+        copy.memberIds = SavedTeam.normalized(copy.memberIds)
+        copy.updatedAt = Date()
+        // Le Leader est le personnage du slot 1.
+        copy.leaderId = copy.slots[0]
+        teams[index] = copy
+        persistTeams()
+    }
+
+    func renameActiveTeam(to name: String) {
+        guard var team = activeTeam else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        team.name = trimmed
+        updateTeam(team)
+    }
+
+    func deleteTeam(id: UUID) {
+        teams.removeAll { $0.id == id }
+        if teams.isEmpty {
+            teams = [SavedTeam(name: "Équipe 1")]
+        }
+        if activeTeamID == id || activeTeamID == nil || !teams.contains(where: { $0.id == activeTeamID }) {
+            activeTeamID = teams.first?.id
+        }
+        persistTeams()
+    }
+
+    func selectTeam(named name: String) -> Bool {
+        let needle = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let team = teams.first(where: { $0.name.lowercased() == needle }) else { return false }
+        activeTeamID = team.id
+        return true
+    }
+
+    /// Place un personnage dans un slot de l'équipe active. Si le personnage est déjà
+    /// présent dans un autre slot, les deux slots sont échangés.
+    func setMember(_ characterID: String?, at slot: Int) {
+        guard var team = activeTeam, (0..<SavedTeam.slotCount).contains(slot) else { return }
+        var ids = SavedTeam.normalized(team.memberIds)
+        if let characterID, !characterID.isEmpty, let existing = ids.firstIndex(of: characterID), existing != slot {
+            ids[existing] = ids[slot]
+        }
+        ids[slot] = characterID ?? ""
+        team.memberIds = ids
+        updateTeam(team)
+    }
+
+    func removeMember(at slot: Int) {
+        setMember(nil, at: slot)
+    }
+
+    /// Définit le personnage du slot donné comme Leader (échange avec le slot 1).
+    func makeLeader(slot: Int) {
+        guard var team = activeTeam, (0..<SavedTeam.slotCount).contains(slot), slot != 0 else { return }
+        var ids = SavedTeam.normalized(team.memberIds)
+        ids.swapAt(0, slot)
+        team.memberIds = ids
+        updateTeam(team)
+    }
+
+    func clearActiveTeam() {
+        guard var team = activeTeam else { return }
+        team.memberIds = SavedTeam.normalized([])
+        updateTeam(team)
+    }
+
+    private func persistTeams() {
+        TeamPersistence.saveTeams(teams)
+    }
+
+    // MARK: Personnages personnalisés
+
+    func addCustomCharacter(_ character: DBLCharacter) {
+        var c = character
+        c.isCustom = true
+        if let index = customCharacters.firstIndex(where: { $0.id == c.id }) {
+            customCharacters[index] = c
+        } else {
+            customCharacters.append(c)
+        }
+        TeamPersistence.saveCustomCharacters(customCharacters)
+    }
+
+    /// Supprime un personnage personnalisé et le retire de toutes les équipes.
+    func deleteCustomCharacter(id: String) {
+        guard customCharacters.contains(where: { $0.id == id }) else { return }
+        customCharacters.removeAll { $0.id == id }
+        TeamPersistence.saveCustomCharacters(customCharacters)
+        for i in teams.indices {
+            var ids = SavedTeam.normalized(teams[i].memberIds)
+            var changed = false
+            for s in ids.indices where ids[s] == id {
+                ids[s] = ""
+                changed = true
+            }
+            if changed {
+                teams[i].memberIds = ids
+                teams[i].leaderId = teams[i].slots.first ?? nil
+                teams[i].updatedAt = Date()
+            }
+        }
+        persistTeams()
+    }
+
+    /// Tous les tags présents dans le roster (pour les filtres).
+    var availableTags: [String] {
+        var set = Set<String>()
+        for c in allCharacters { for t in c.tags { set.insert(t) } }
+        return set.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+}

@@ -1,0 +1,355 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Élément (couleur)
+
+/// Couleur d'un personnage Dragon Ball Legends.
+enum ElementType: String, Codable, CaseIterable, Identifiable, Hashable {
+    case red, yellow, purple, green, blue, light, dark
+
+    var id: String { rawValue }
+
+    /// Nom affiché en français.
+    var displayName: String {
+        switch self {
+        case .red: return "Rouge"
+        case .yellow: return "Jaune"
+        case .purple: return "Violet"
+        case .green: return "Vert"
+        case .blue: return "Bleu"
+        case .light: return "Lumière"
+        case .dark: return "Ténèbres"
+        }
+    }
+
+    /// Abréviation utilisée dans le jeu (RED, YEL, PUR, GRN, BLU, LGT, DRK).
+    var shortName: String {
+        switch self {
+        case .red: return "RED"
+        case .yellow: return "YEL"
+        case .purple: return "PUR"
+        case .green: return "GRN"
+        case .blue: return "BLU"
+        case .light: return "LGT"
+        case .dark: return "DRK"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .red: return Color(red: 0.90, green: 0.20, blue: 0.22)
+        case .yellow: return Color(red: 0.98, green: 0.80, blue: 0.16)
+        case .purple: return Color(red: 0.62, green: 0.32, blue: 0.90)
+        case .green: return Color(red: 0.22, green: 0.74, blue: 0.36)
+        case .blue: return Color(red: 0.20, green: 0.52, blue: 0.96)
+        case .light: return Color(red: 0.95, green: 0.93, blue: 0.80)
+        case .dark: return Color(red: 0.45, green: 0.36, blue: 0.58)
+        }
+    }
+
+    /// Les 5 couleurs principales du cycle RED > YEL > PUR > GRN > BLU > RED.
+    static let mainColors: [ElementType] = [.red, .yellow, .purple, .green, .blue]
+
+    var isMainColor: Bool { ElementType.mainColors.contains(self) }
+
+    /// Couleur contre laquelle cet élément a l'avantage.
+    var strongAgainst: ElementType? {
+        switch self {
+        case .red: return .yellow
+        case .yellow: return .purple
+        case .purple: return .green
+        case .green: return .blue
+        case .blue: return .red
+        case .light: return .dark
+        case .dark: return .light
+        }
+    }
+
+    /// Couleur qui a l'avantage contre cet élément.
+    var weakAgainst: ElementType? {
+        switch self {
+        case .red: return .blue
+        case .yellow: return .red
+        case .purple: return .yellow
+        case .green: return .purple
+        case .blue: return .green
+        case .light: return .dark
+        case .dark: return .light
+        }
+    }
+}
+
+// MARK: - Rareté
+
+enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
+    case ultra, legendsLimited, sparking, extreme
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .ultra: return "ULTRA"
+        case .legendsLimited: return "Legends Limited"
+        case .sparking: return "Sparking"
+        case .extreme: return "Extreme"
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .ultra: return "UL"
+        case .legendsLimited: return "LL"
+        case .sparking: return "SP"
+        case .extreme: return "EX"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .ultra: return Color(red: 0.95, green: 0.35, blue: 0.75)
+        case .legendsLimited: return Color(red: 0.98, green: 0.72, blue: 0.20)
+        case .sparking: return Color(red: 0.55, green: 0.80, blue: 1.00)
+        case .extreme: return Color(red: 0.70, green: 0.70, blue: 0.75)
+        }
+    }
+}
+
+// MARK: - Style de combat
+
+enum BattleStyle: String, Codable, CaseIterable, Identifiable, Hashable {
+    case melee, ranged, defense, support
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .melee: return "Melee"
+        case .ranged: return "Ranged"
+        case .defense: return "Defense"
+        case .support: return "Support"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .melee: return "figure.martial.arts"
+        case .ranged: return "bolt.fill"
+        case .defense: return "shield.fill"
+        case .support: return "cross.case.fill"
+        }
+    }
+}
+
+// MARK: - Bonus de stats
+
+/// Bonus de statistiques en pourcentage (ex. 35 = +35 %).
+struct StatBuff: Codable, Hashable {
+    var strikeAttack: Double
+    var blastAttack: Double
+    var strikeDefense: Double
+    var blastDefense: Double
+    var maxHealth: Double
+    var critical: Double
+
+    init(strikeAttack: Double = 0,
+         blastAttack: Double = 0,
+         strikeDefense: Double = 0,
+         blastDefense: Double = 0,
+         maxHealth: Double = 0,
+         critical: Double = 0) {
+        self.strikeAttack = strikeAttack
+        self.blastAttack = blastAttack
+        self.strikeDefense = strikeDefense
+        self.blastDefense = blastDefense
+        self.maxHealth = maxHealth
+        self.critical = critical
+    }
+
+    static let zero = StatBuff()
+
+    static func + (lhs: StatBuff, rhs: StatBuff) -> StatBuff {
+        StatBuff(strikeAttack: lhs.strikeAttack + rhs.strikeAttack,
+                 blastAttack: lhs.blastAttack + rhs.blastAttack,
+                 strikeDefense: lhs.strikeDefense + rhs.strikeDefense,
+                 blastDefense: lhs.blastDefense + rhs.blastDefense,
+                 maxHealth: lhs.maxHealth + rhs.maxHealth,
+                 critical: lhs.critical + rhs.critical)
+    }
+
+    static func += (lhs: inout StatBuff, rhs: StatBuff) {
+        lhs = lhs + rhs
+    }
+
+    /// Somme des cinq statistiques principales (hors Critical).
+    var mainTotal: Double {
+        strikeAttack + blastAttack + strikeDefense + blastDefense + maxHealth
+    }
+
+    var isZero: Bool { mainTotal == 0 && critical == 0 }
+
+    var grantsHealth: Bool { maxHealth > 0 }
+
+    /// Lignes lisibles, ex. "+35% Strike Attack".
+    var lines: [String] {
+        var result: [String] = []
+        func add(_ value: Double, _ label: String) {
+            if value != 0 { result.append("\(formatPercent(value)) \(label)") }
+        }
+        add(strikeAttack, "Strike Attack")
+        add(blastAttack, "Blast Attack")
+        add(strikeDefense, "Strike Defense")
+        add(blastDefense, "Blast Defense")
+        add(maxHealth, "Max Health")
+        add(critical, "Critical")
+        return result
+    }
+
+    var summary: String {
+        let l = lines
+        return l.isEmpty ? "Aucun bonus" : l.joined(separator: " · ")
+    }
+}
+
+/// Formate un pourcentage : 35 -> "+35%", 32.5 -> "+32.5%".
+func formatPercent(_ value: Double) -> String {
+    let sign = value > 0 ? "+" : ""
+    if value.rounded() == value {
+        return "\(sign)\(Int(value))%"
+    }
+    return sign + String(format: "%.1f", value) + "%"
+}
+
+// MARK: - Capacités
+
+/// Capacité Z : s'applique aux coéquipiers possédant au moins un des tags ciblés.
+struct ZAbility: Codable, Hashable {
+    var targetTags: [String]
+    var buffs: StatBuff
+    var description: String
+
+    init(targetTags: [String], buffs: StatBuff, description: String = "") {
+        self.targetTags = targetTags
+        self.buffs = buffs
+        self.description = description.isEmpty
+            ? "\(buffs.summary) pour \(targetTags.joined(separator: " ou "))"
+            : description
+    }
+}
+
+/// Capacité Zenkai : s'applique uniquement aux coéquipiers ayant À LA FOIS
+/// l'élément ciblé ET le tag ciblé.
+struct ZenkaiAbility: Codable, Hashable {
+    var targetElement: ElementType
+    var targetTag: String
+    var buffs: StatBuff
+    var description: String
+
+    init(targetElement: ElementType, targetTag: String, buffs: StatBuff, description: String = "") {
+        self.targetElement = targetElement
+        self.targetTag = targetTag
+        self.buffs = buffs
+        self.description = description.isEmpty
+            ? "\(buffs.summary) pour \(targetElement.shortName) + \(targetTag)"
+            : description
+    }
+}
+
+// MARK: - Personnage
+
+struct DBLCharacter: Identifiable, Codable, Hashable {
+    var id: String
+    var code: String
+    var name: String
+    var rarity: Rarity
+    var element: ElementType
+    var style: BattleStyle
+    var tags: [String]
+    var zAbility: ZAbility
+    var zenkaiAbility: ZenkaiAbility?
+    var ultraAbilityTag: String?
+    var recommendedEquips: [String]
+    var isCustom: Bool
+
+    init(id: String,
+         code: String,
+         name: String,
+         rarity: Rarity,
+         element: ElementType,
+         style: BattleStyle,
+         tags: [String],
+         zAbility: ZAbility,
+         zenkaiAbility: ZenkaiAbility? = nil,
+         ultraAbilityTag: String? = nil,
+         recommendedEquips: [String] = [],
+         isCustom: Bool = false) {
+        self.id = id
+        self.code = code
+        self.name = name
+        self.rarity = rarity
+        self.element = element
+        self.style = style
+        self.tags = tags
+        self.zAbility = zAbility
+        self.zenkaiAbility = zenkaiAbility
+        self.ultraAbilityTag = ultraAbilityTag
+        self.recommendedEquips = recommendedEquips
+        self.isCustom = isCustom
+    }
+
+    /// Vrai si le personnage possède ce tag (comparaison insensible à la casse).
+    func hasTag(_ tag: String) -> Bool {
+        let needle = tag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return tags.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == needle }
+    }
+
+    /// Personnage "banc HP" : sa Capacité Z ou Zenkai donne du Max Health.
+    var isHPBench: Bool {
+        zAbility.buffs.grantsHealth || (zenkaiAbility?.buffs.grantsHealth ?? false)
+    }
+
+    var isZenkai: Bool { zenkaiAbility != nil }
+}
+
+// MARK: - Équipe sauvegardée
+
+struct SavedTeam: Identifiable, Codable, Hashable {
+    static let slotCount = 6
+
+    var id: UUID
+    /// Nom de l'équipe.
+    var name: String
+    /// Identifiant du Leader. Le Leader est toujours placé dans le slot 1.
+    var leaderId: String?
+    /// Jusqu'à 6 identifiants de personnages. Une chaîne vide "" représente un slot vide,
+    /// ce qui permet de conserver la position des slots.
+    var memberIds: [String]
+    var updatedAt: Date
+
+    init(id: UUID = UUID(),
+         name: String,
+         leaderId: String? = nil,
+         memberIds: [String] = [],
+         updatedAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.leaderId = leaderId
+        self.memberIds = SavedTeam.normalized(memberIds)
+        self.updatedAt = updatedAt
+    }
+
+    /// Complète / tronque la liste pour obtenir exactement 6 slots.
+    static func normalized(_ ids: [String]) -> [String] {
+        var result = Array(ids.prefix(slotCount))
+        while result.count < slotCount { result.append("") }
+        return result
+    }
+
+    /// Slots sous forme d'optionnels (nil = vide).
+    var slots: [String?] {
+        SavedTeam.normalized(memberIds).map { $0.isEmpty ? nil : $0 }
+    }
+
+    var filledCount: Int { slots.compactMap { $0 }.count }
+
+    var isEmpty: Bool { filledCount == 0 }
+}
