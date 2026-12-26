@@ -121,6 +121,7 @@ enum AutoBuilder {
 
         guard var best = optimize(pool: working, locked: locked, forcedTag: forcedTag) else { return nil }
         best = placeLeader(best, locked: locked)
+        best = repairBench(best, pool: working, locked: locked)
         let analysis = SynergyEngine.analyze(slots: best.slots.map { $0 })
 
         var slotEquips = SavedTeam.normalizedEquips([])
@@ -255,6 +256,12 @@ enum AutoBuilder {
                 // Le placement Leader est réévalué ensuite sur les 3 permutations du Core.
 
                 let slots = [leader] + core + bench
+                let fighters = [leader] + core
+                if bench.contains(where: { !buffsCore($0, coreFighters: fighters) }) {
+                    let usedIDs = Set(slots.map(\.id))
+                    let replacementExists = pool.contains { !usedIDs.contains($0.id) && buffsCore($0, coreFighters: fighters) }
+                    if replacementExists { continue }
+                }
                 let score = scoreTeam(slots: slots, coreTag: tag)
                 let candidate = Candidate(slots: slots, coreTag: tag, score: score)
                 if best == nil || candidate.score > best!.score
@@ -410,6 +417,38 @@ enum AutoBuilder {
         return true
     }
 
+    /// Remplace un banc mort quand le pool contient encore un buffer valide.
+    /// Une ancre qui ne buff pas le Core est remontée en Leader.
+    private static func repairBench(_ candidate: Candidate, pool: [DBLCharacter], locked: DBLCharacter?) -> Candidate {
+        var slots = candidate.slots
+        if let locked = locked,
+           let index = slots.firstIndex(where: { $0.id == locked.id }),
+           index >= 3,
+           !buffsCore(locked, coreFighters: Array(slots.prefix(3))) {
+            slots.swapAt(0, index)
+        }
+        var fighters = Array(slots.prefix(3))
+        var used = Set(slots.map(\.id))
+        for index in 3..<slots.count {
+            if buffsCore(slots[index], coreFighters: fighters) { continue }
+            if locked?.id == slots[index].id { continue }
+            let replacement = pool
+                .filter { !used.contains($0.id) && buffsCore($0, coreFighters: fighters) }
+                .sorted {
+                    let lv = benchValue($0, core: Array(fighters.dropFirst()))
+                    let rv = benchValue($1, core: Array(fighters.dropFirst()))
+                    return lv > rv || ($0.id < $1.id && lv == rv)
+                }
+                .first
+            guard let replacement = replacement else { continue }
+            used.remove(slots[index].id)
+            used.insert(replacement.id)
+            slots[index] = replacement
+        }
+        fighters = Array(slots.prefix(3))
+        return Candidate(slots: slots, coreTag: candidate.coreTag, score: scoreTeam(slots: slots, coreTag: candidate.coreTag))
+    }
+
     /// Repli déterministe si aucun tag ne produit une équipe complète.
     private static func fallbackTeam(pool: [DBLCharacter], locked: DBLCharacter?, forcedTag: String?) -> Candidate? {
         var ordered = pool.sorted { corePower($0) > corePower($1) || ($0.id < $1.id && corePower($0) == corePower($1)) }
@@ -420,11 +459,12 @@ enum AutoBuilder {
         guard ordered.count >= SavedTeam.slotCount else { return nil }
         let six = Array(ordered.prefix(SavedTeam.slotCount))
         let tag = forcedTag ?? locked?.tags.first ?? six[1].tags.first ?? "Core"
-        let leader = six.max { leaderFitness($0, coreTag: tag) < leaderFitness($1, coreTag: tag) } ?? six[0]
-        let rest = six.filter { $0.id != leader.id }
+        let leader = locked ?? six.max { leaderFitness($0, coreTag: tag) < leaderFitness($1, coreTag: tag) } ?? six[0]
+        let rest = pool.filter { $0.id != leader.id }
+            .sorted { corePower($0) > corePower($1) || ($0.id < $1.id && corePower($0) == corePower($1)) }
         let core = Array(rest.prefix(2))
-        let bench = Array(rest.suffix(3))
-        guard core.count == 2, bench.count == 3 else { return nil }
+        guard core.count == 2,
+              let bench = pickBench(pool: pool, used: Set([leader.id] + core.map(\.id)), core: core, coreTag: tag, locked: locked?.id == leader.id ? nil : locked, leader: leader) else { return nil }
         let slots = [leader] + core + bench
         return Candidate(slots: slots, coreTag: tag, score: scoreTeam(slots: slots, coreTag: tag))
     }
