@@ -82,12 +82,14 @@ enum ElementType: String, Codable, CaseIterable, Identifiable, Hashable {
 // MARK: - Rareté
 
 enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
-    case ultra, legendsLimited, sparking, extreme
+    /// LEGEND (LR) : rareté sommet ajoutée le 11 février 2026, distincte de LL et ULTRA.
+    case legend, ultra, legendsLimited, sparking, extreme
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
+        case .legend: return "LEGEND (LR)"
         case .ultra: return "ULTRA"
         case .legendsLimited: return "Legends Limited"
         case .sparking: return "Sparking"
@@ -97,6 +99,7 @@ enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
 
     var shortName: String {
         switch self {
+        case .legend: return "LR"
         case .ultra: return "UL"
         case .legendsLimited: return "LL"
         case .sparking: return "SP"
@@ -104,14 +107,28 @@ enum Rarity: String, Codable, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Plus petit = plus rare / plus prioritaire (LR au-dessus d'ULTRA).
+    var sortPriority: Int {
+        switch self {
+        case .legend: return 0
+        case .ultra: return 1
+        case .legendsLimited: return 2
+        case .sparking: return 3
+        case .extreme: return 4
+        }
+    }
+
     var color: Color {
         switch self {
+        case .legend: return Color(red: 0.98, green: 0.42, blue: 0.18)
         case .ultra: return Color(red: 0.95, green: 0.35, blue: 0.75)
         case .legendsLimited: return Color(red: 0.98, green: 0.72, blue: 0.20)
         case .sparking: return Color(red: 0.55, green: 0.80, blue: 1.00)
         case .extreme: return Color(red: 0.70, green: 0.70, blue: 0.75)
         }
     }
+
+    var isTopTier: Bool { self == .legend || self == .ultra }
 }
 
 // MARK: - Style de combat
@@ -323,18 +340,36 @@ struct SavedTeam: Identifiable, Codable, Hashable {
     /// Jusqu'à 6 identifiants de personnages. Une chaîne vide "" représente un slot vide,
     /// ce qui permet de conserver la position des slots.
     var memberIds: [String]
+    /// 6 slots × 3 équipements. Une chaîne vide "" représente un emplacement libre.
+    var slotEquips: [[String]]
     var updatedAt: Date
 
     init(id: UUID = UUID(),
          name: String,
          leaderId: String? = nil,
          memberIds: [String] = [],
+         slotEquips: [[String]] = [],
          updatedAt: Date = Date()) {
         self.id = id
         self.name = name
         self.leaderId = leaderId
         self.memberIds = SavedTeam.normalized(memberIds)
+        self.slotEquips = SavedTeam.normalizedEquips(slotEquips)
         self.updatedAt = updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, leaderId, memberIds, slotEquips, updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        leaderId = try c.decodeIfPresent(String.self, forKey: .leaderId)
+        memberIds = SavedTeam.normalized(try c.decodeIfPresent([String].self, forKey: .memberIds) ?? [])
+        slotEquips = SavedTeam.normalizedEquips(try c.decodeIfPresent([[String]].self, forKey: .slotEquips) ?? [])
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
     }
 
     /// Complète / tronque la liste pour obtenir exactement 6 slots.
@@ -352,4 +387,25 @@ struct SavedTeam: Identifiable, Codable, Hashable {
     var filledCount: Int { slots.compactMap { $0 }.count }
 
     var isEmpty: Bool { filledCount == 0 }
+
+    static let equipSlotCount = 3
+
+    /// Complète / tronque pour obtenir 6 slots de 3 équipements.
+    static func normalizedEquips(_ raw: [[String]]) -> [[String]] {
+        var result = Array(raw.prefix(slotCount)).map { row -> [String] in
+            var ids = Array(row.prefix(equipSlotCount))
+            while ids.count < equipSlotCount { ids.append("") }
+            return ids
+        }
+        while result.count < slotCount {
+            result.append(Array(repeating: "", count: equipSlotCount))
+        }
+        return result
+    }
+
+    func equips(at slot: Int) -> [String] {
+        let all = SavedTeam.normalizedEquips(slotEquips)
+        guard all.indices.contains(slot) else { return Array(repeating: "", count: SavedTeam.equipSlotCount) }
+        return all[slot]
+    }
 }

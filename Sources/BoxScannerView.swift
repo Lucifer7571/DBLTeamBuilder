@@ -44,13 +44,13 @@ enum BoxNameMatcher {
     /// Nom de base sans préfixe de rareté ni suffixes ajoutés par l'app (couleur, Zenkai, banc HP).
     static func baseName(_ c: DBLCharacter) -> String {
         var n = c.name
-        for prefix in ["ULTRA ", "LL "] where n.hasPrefix(prefix) {
+        for prefix in ["LEGEND ", "ULTRA ", "LR ", "LL "] where n.hasPrefix(prefix) {
             n = String(n.dropFirst(prefix.count))
         }
         if let dash = n.range(of: " — ") {
             n = String(n[..<dash.lowerBound])
         }
-        let removable = ["GRN", "RED", "YEL", "PUR", "BLU", "LGT", "DRK", "Zenkai", "EX", "banc HP"]
+        let removable = ["GRN", "RED", "YEL", "PUR", "BLU", "LGT", "DRK", "Zenkai", "EX", "LR", "LEGEND", "UL", "LL", "SP", "banc HP"]
         while n.hasSuffix(")"), let open = n.range(of: "(", options: .backwards) {
             let inner = String(n[open.upperBound..<n.index(before: n.endIndex)])
             let parts = inner.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -117,6 +117,14 @@ enum BoxNameMatcher {
         for cand in candidates {
             // code DBL visible ?
             if cand.characters.contains(where: { !$0.code.isEmpty && $0.code.count >= 6 && joinedCodes.contains($0.code.uppercased()) }) {
+                found.insert(cand.key)
+                continue
+            }
+            // Codes LEGEND du type DBL92-01L parfois lus sans tiret.
+            if cand.characters.contains(where: {
+                let compact = $0.code.uppercased().replacingOccurrences(of: "-", with: "")
+                return compact.count >= 7 && joinedCodes.replacingOccurrences(of: "-", with: "").contains(compact)
+            }) {
                 found.insert(cand.key)
                 continue
             }
@@ -191,6 +199,7 @@ enum BoxVideoAnalyzer {
 
 struct BoxScannerView: View {
     @EnvironmentObject var store: CharacterStore
+    @EnvironmentObject var router: AppRouter
     @Environment(\.dismiss) private var dismiss
 
     @State private var pickerItem: PhotosPickerItem?
@@ -227,6 +236,16 @@ struct BoxScannerView: View {
                     }
                     if let addedMessage = addedMessage {
                         Text(addedMessage).font(.subheadline.weight(.semibold)).foregroundColor(.green)
+                        Button {
+                            router.pendingAutoBuildFromBox = true
+                            dismiss()
+                        } label: {
+                            Label("Construire ma meilleure équipe auto", systemImage: "wand.and.stars")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
                 }
                 .padding()

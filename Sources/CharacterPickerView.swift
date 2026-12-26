@@ -116,8 +116,8 @@ struct CharacterPickerView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     FilterChip(title: "Toutes raretés", selected: rarityFilter == nil, color: DBLTheme.accent) { rarityFilter = nil }
-                    ForEach(Rarity.allCases) { r in
-                        FilterChip(title: r.shortName, selected: rarityFilter == r, color: r.color) {
+                    ForEach(Rarity.allCases.sorted { $0.sortPriority < $1.sortPriority }) { r in
+                        FilterChip(title: r == .legend ? "LR LEGEND" : r.shortName, selected: rarityFilter == r, color: r.color) {
                             rarityFilter = rarityFilter == r ? nil : r
                         }
                     }
@@ -266,7 +266,7 @@ struct CustomCharacterEditor: View {
                     TextField("Code (ex. DBL73-01U)", text: $code)
                         .textInputAutocapitalization(.characters)
                     Picker("Rareté", selection: $rarity) {
-                        ForEach(Rarity.allCases) { Text($0.displayName).tag($0) }
+                        ForEach(Rarity.allCases.sorted { $0.sortPriority < $1.sortPriority }) { Text($0.displayName).tag($0) }
                     }
                     Picker("Couleur", selection: $element) {
                         ForEach(ElementType.allCases) { Text("\($0.displayName) (\($0.shortName))").tag($0) }

@@ -37,6 +37,8 @@ struct DBLTeamBuilderApp: App {
 final class AppRouter: ObservableObject {
     @Published var showHUD = false
     @Published var linkMessage: String?
+    /// Déclenché depuis le scanner : construire la meilleure équipe depuis Ma Box.
+    @Published var pendingAutoBuildFromBox = false
 
     func handle(url: URL, store: CharacterStore) {
         guard url.scheme?.lowercased() == "dblteambuilder" else { return }

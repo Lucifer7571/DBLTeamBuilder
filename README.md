@@ -1,6 +1,6 @@
 # DBL Team Builder
 
-Application compagnon iOS (SwiftUI, iOS 16+) pour construire et analyser tes équipes **Dragon Ball Legends** : Capacités Z, Zenkai, règle du Leader, Power Resonance ULTRA, couverture des couleurs, équipements et **Ma Box**.
+Application compagnon iOS (SwiftUI, iOS 16+) pour construire et analyser tes équipes **Dragon Ball Legends** : Capacités Z, Zenkai, règle du Leader, Power Resonance ULTRA, rareté **LEGEND (LR)**, couverture des couleurs, équipements et **Ma Box**.
 
 Interface en français. Les termes du jeu sont conservés (Z-Ability / Capacité Z, Zenkai, Leader, Tag, UL, LL, SP, Strike, Blast…).
 
@@ -18,6 +18,9 @@ Interface en français. Les termes du jeu sont conservés (Z-Ability / Capacité
 | `Sources/Models.swift` | Éléments, raretés, styles, bonus, Capacité Z, Zenkai, personnage, équipe sauvegardée |
 | `Sources/CharacterDatabase.swift` | Roster de départ (30 unités) + `CharacterStore` (persos perso, équipes, Ma Box, persos synchronisés) |
 | `Sources/SynergyEngine.swift` | Calcul des synergies, score, conseils |
+| `Sources/AutoBuilder.swift` | Sélection auto : meilleure équipe, autour d'un perso, par tag |
+| `Sources/EquipmentCatalog.swift` | Catalogue d'équipements hors ligne + fusion dblegends.net |
+| `Sources/AutoSelectViews.swift` | Feuille Sélection auto et inspection des 3 équipements |
 | `Sources/DBLTeamBuilderApp.swift` | Point d'entrée, liens `dblteambuilder://` |
 | `Sources/TeamBuilderView.swift` | Écran principal, HUD rapide, données dblegends.net, Ma Box |
 | `Sources/CharacterPickerView.swift` | Sélecteur filtrable + création de perso personnalisé |
@@ -57,6 +60,9 @@ L'IPA produit n'est **pas signé**. Il faut le signer avec ton outil d'installat
 - **Bonus reçus par personnage** : détail des Capacités Z et Zenkai reçues, Power Resonance, équipements conseillés.
 - **HUD** : bouton en haut à droite, résumé compact (combat, banc, couleurs, matchups).
 - **Sélecteur** : recherche, filtres couleur / rareté / tag / Ma Box, et **Créer un perso personnalisé**.
+- **Sélection auto** : 100 % Auto, Autour d'un perso, ou Par Tag. Source Ma Box ou toute la base (repli automatique si Ma Box a moins de 6 unités). Option d'équipements auto (3 par personnage).
+- **Équipements auto** : remplit ou actualise les 3 équipements de chaque membre. Touche un slot pour inspecter ou échanger.
+- Après un scan de box, **Construire ma meilleure équipe auto** lance la sélection depuis Ma Box.
 
 ### Règles de calcul
 

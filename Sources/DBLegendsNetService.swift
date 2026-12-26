@@ -33,7 +33,8 @@ struct NetCharacter: Codable, Hashable, Identifiable {
 
     func asDBLCharacter() -> DBLCharacter {
         var display = name
-        if rarity == .ultra { display = "ULTRA " + name }
+        if rarity == .legend { display = "LR " + name }
+        else if rarity == .ultra { display = "ULTRA " + name }
         else if isLegendsLimited { display = "LL " + name }
         display += " (\(element.shortName))"
         let z = zAbility ?? ZAbility(targetTags: [], buffs: .zero,
@@ -41,7 +42,7 @@ struct NetCharacter: Codable, Hashable, Identifiable {
         return DBLCharacter(id: appID,
                             code: code,
                             name: display,
-                            rarity: isLegendsLimited && rarity == .sparking ? .legendsLimited : rarity,
+                            rarity: rarity == .legend ? .legend : (isLegendsLimited && rarity == .sparking ? .legendsLimited : rarity),
                             element: element,
                             style: style,
                             tags: tags,
@@ -178,13 +179,25 @@ enum DBLegendsHTML {
         return .melee
     }
 
-    static func rarity(from raw: String, legendsLimited: Bool) -> Rarity {
-        switch raw.uppercased() {
-        case "ULTRA": return .ultra
-        case "LEGEND": return .legendsLimited
-        case "EXTREME": return .extreme
+    static func rarity(from raw: String, legendsLimited: Bool, code: String = "") -> Rarity {
+        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        // dblegends.net encode la rareté LR dans data-rarity="LEGEND" (ex. DBL92-01L).
+        // LEGENDS LIMITED reste un sous-type SPARKING signalé par data-lf="1".
+        if token == "LEGEND" || token == "LR" || token == "LEGEND (LR)" { return .legend }
+        if isLegendCardCode(code) { return .legend }
+        switch token {
+        case "ULTRA", "UL": return .ultra
+        case "EXTREME", "EX": return .extreme
+        case "HERO": return .extreme
         default: return legendsLimited ? .legendsLimited : .sparking
         }
+    }
+
+    /// Cartes LEGEND : identifiant du type DBL92-01L (suffixe L, hors SPARKING …S / ULTRA …U).
+    static func isLegendCardCode(_ code: String) -> Bool {
+        let c = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard c.hasPrefix("DBL"), c.hasSuffix("L") else { return false }
+        return c.range(of: #"^DBL\d{2}-\d{2}L$"#, options: .regularExpression) != nil
     }
 
     /// Tags techniques à masquer (genre, rareté, élément, style, code de carte).
@@ -192,7 +205,7 @@ enum DBLegendsHTML {
         if name.isEmpty { return false }
         if (12000..<12010).contains(id) || (13000..<13010).contains(id) || (15000..<15010).contains(id) { return false }
         if (60000..<61000).contains(id) { return false }
-        if ["Male", "Female", "Homme", "Femme"].contains(name) { return false }
+        if ["Male", "Female", "Homme", "Femme", "LEGEND", "ULTRA", "SPARKING", "EXTREME", "HERO"].contains(name) { return false }
         return true
     }
 
@@ -234,6 +247,7 @@ enum DBLegendsHTML {
             let zenkai = attribute("data-zenkai", in: attrs) == "1"
             let tagIDs = (attribute("data-tags", in: attrs) ?? "").split(separator: " ").compactMap { Int($0) }
             let code = matches("title=\"([^\"]*)\"", in: card[3]).first.flatMap { $0.count > 1 ? decodeEntities($0[1]) : nil } ?? ""
+            let resolvedRarity = rarity(from: rarityRaw, legendsLimited: lf, code: code)
             var tags: [String] = []
             for t in tagIDs {
                 guard let n = tagNames[String(t)], isDisplayTag(n, id: t) else { continue }
@@ -242,7 +256,7 @@ enum DBLegendsHTML {
             }
             seen.insert(id)
             result.append(NetCharacter(id: id, name: name, code: code, element: element,
-                                       rarity: rarity(from: rarityRaw, legendsLimited: lf),
+                                       rarity: resolvedRarity,
                                        isLegendsLimited: lf, hasZenkai: zenkai,
                                        style: style(fromTagIDs: tagIDs),
                                        tagIDs: tagIDs, tagSides: [tagIDs], tags: tags,

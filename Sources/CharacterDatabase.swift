@@ -35,6 +35,43 @@ enum CharacterDatabase {
     /// indicatives de niveau maximum ; ajoute tes propres unités ou variantes via
     /// « Créer un perso personnalisé ».
     static let builtIn: [DBLCharacter] = [
+        // MARK: LEGEND (LR) — rareté ajoutée le 11 février 2026
+        DBLCharacter(id: "lr-super-vegito", code: "DBL92-01L", name: "LR Super Vegito",
+                     rarity: .legend, element: .purple, style: .melee,
+                     tags: ["Saiyan", "Super Saiyan", "Fusion Warrior", "Fusion", "Potara", "Majin Buu Saga"],
+                     zAbility: z(["Fusion Warrior", "Saiyan", "Majin Buu Saga"], sa: 38, sd: 38, ba: 18),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "lr-piccolo-kami", code: "DBL92-03L", name: "LR Piccolo (Fusion avec Kami)",
+                     rarity: .legend, element: .blue, style: .ranged,
+                     tags: ["Regeneration", "Super Warrior", "Namekian"],
+                     zAbility: z(["Regeneration", "Super Warrior"], ba: 38, sd: 38, bd: 18),
+                     recommendedEquips: blastEquips),
+
+        DBLCharacter(id: "lr-ssgss-kaioken-goku", code: "DBL98-01L", name: "LR Super Saiyan God SS Kaioken Goku",
+                     rarity: .legend, element: .purple, style: .melee,
+                     tags: ["Saiyan", "Son Family", "God Ki", "Super Saiyan God SS", "Universe Rep"],
+                     zAbility: z(["Universe Rep", "God Ki", "Saiyan"], sa: 38, sd: 38, ba: 18),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "lr-goku-birdku", code: "DBL99-01L", name: "LR Goku",
+                     rarity: .legend, element: .blue, style: .melee,
+                     tags: ["Saiyan", "Son Family", "Movies"],
+                     zAbility: z(["Movies", "Son Family", "Saiyan"], sa: 38, ba: 38, sd: 18),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "lr-goku-black-rose-usv", code: "DBL94-04L", name: "LR Super Saiyan Rosé Ultra Supervillain Goku Black",
+                     rarity: .legend, element: .blue, style: .melee,
+                     tags: ["Saiyan", "Future", "God Ki", "Powerful Opponent"],
+                     zAbility: z(["God Ki", "Future", "Powerful Opponent"], sa: 38, sd: 38, bd: 18),
+                     recommendedEquips: strikeEquips),
+
+        DBLCharacter(id: "lr-broly-fury", code: "DBL95-02L", name: "LR Broly: Fury",
+                     rarity: .legend, element: .green, style: .defense,
+                     tags: ["Saiyan", "Frieza Force", "Powerful Opponent", "Movies"],
+                     zAbility: z(["Movies", "Powerful Opponent", "Saiyan"], sd: 38, bd: 38, sa: 18),
+                     recommendedEquips: defenseEquips),
+
         // MARK: ULTRA
         DBLCharacter(id: "ul-ssj4-gogeta", code: "UL-SSJ4-GOGETA", name: "ULTRA Super Saiyan 4 Gogeta",
                      rarity: .ultra, element: .purple, style: .melee,
@@ -405,6 +442,7 @@ final class CharacterStore: ObservableObject {
         guard let index = teams.firstIndex(where: { $0.id == team.id }) else { return }
         var copy = team
         copy.memberIds = SavedTeam.normalized(copy.memberIds)
+        copy.slotEquips = SavedTeam.normalizedEquips(copy.slotEquips)
         copy.updatedAt = Date()
         // Le Leader est le personnage du slot 1.
         copy.leaderId = copy.slots[0]
@@ -443,11 +481,18 @@ final class CharacterStore: ObservableObject {
     func setMember(_ characterID: String?, at slot: Int) {
         guard var team = activeTeam, (0..<SavedTeam.slotCount).contains(slot) else { return }
         var ids = SavedTeam.normalized(team.memberIds)
+        var equips = SavedTeam.normalizedEquips(team.slotEquips)
         if let characterID, !characterID.isEmpty, let existing = ids.firstIndex(of: characterID), existing != slot {
-            ids[existing] = ids[slot]
+            ids.swapAt(existing, slot)
+            equips.swapAt(existing, slot)
+        } else {
+            if ids[slot] != (characterID ?? "") {
+                equips[slot] = Array(repeating: "", count: SavedTeam.equipSlotCount)
+            }
+            ids[slot] = characterID ?? ""
         }
-        ids[slot] = characterID ?? ""
         team.memberIds = ids
+        team.slotEquips = equips
         updateTeam(team)
     }
 
@@ -459,15 +504,51 @@ final class CharacterStore: ObservableObject {
     func makeLeader(slot: Int) {
         guard var team = activeTeam, (0..<SavedTeam.slotCount).contains(slot), slot != 0 else { return }
         var ids = SavedTeam.normalized(team.memberIds)
+        var equips = SavedTeam.normalizedEquips(team.slotEquips)
         ids.swapAt(0, slot)
+        equips.swapAt(0, slot)
         team.memberIds = ids
+        team.slotEquips = equips
         updateTeam(team)
     }
 
     func clearActiveTeam() {
         guard var team = activeTeam else { return }
         team.memberIds = SavedTeam.normalized([])
+        team.slotEquips = SavedTeam.normalizedEquips([])
         updateTeam(team)
+    }
+
+    func applyAutoBuild(_ result: AutoBuildResult) {
+        guard var team = activeTeam else { return }
+        team.memberIds = SavedTeam.normalized(result.memberIds)
+        team.slotEquips = SavedTeam.normalizedEquips(result.slotEquips)
+        updateTeam(team)
+    }
+
+    func applySlotEquips(_ slotEquips: [[String]]) {
+        guard var team = activeTeam else { return }
+        team.slotEquips = SavedTeam.normalizedEquips(slotEquips)
+        updateTeam(team)
+    }
+
+    func setEquip(_ equipID: String?, at slot: Int, equipIndex: Int) {
+        guard var team = activeTeam,
+              (0..<SavedTeam.slotCount).contains(slot),
+              (0..<SavedTeam.equipSlotCount).contains(equipIndex) else { return }
+        var equips = SavedTeam.normalizedEquips(team.slotEquips)
+        let newID = equipID ?? ""
+        if !newID.isEmpty, let existing = equips[slot].firstIndex(of: newID), existing != equipIndex {
+            equips[slot][existing] = equips[slot][equipIndex]
+        }
+        equips[slot][equipIndex] = newID
+        team.slotEquips = equips
+        updateTeam(team)
+    }
+
+    func equippedIDs(slot: Int) -> [String] {
+        guard let team = activeTeam else { return Array(repeating: "", count: SavedTeam.equipSlotCount) }
+        return team.equips(at: slot)
     }
 
     private func persistTeams() {

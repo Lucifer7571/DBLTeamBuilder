@@ -38,6 +38,11 @@ struct TeamBuilderView: View {
     @State private var showScanner = false
     @State private var showBox = false
     @State private var expanded: Set<String> = []
+    @State private var showAutoSelect = false
+    @State private var lastAutoResult: AutoBuildResult?
+    @State private var equipInspectSlot: SlotSelection?
+    @State private var autoEquipNotes: [String] = []
+    @State private var autoEquipCoreOnly = false
 
     struct SlotSelection: Identifiable {
         let id: Int
@@ -59,7 +64,11 @@ struct TeamBuilderView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     teamSelector
+                    autoSelectBar
                     slotGrid
+                    if let result = lastAutoResult {
+                        autoBreakdownCard(result)
+                    }
                     SynergySummaryCard(analysis: analysis)
                     breakdownSection
                     equipmentSection
@@ -105,10 +114,28 @@ struct TeamBuilderView: View {
             .sheet(isPresented: $showScanner) {
                 BoxScannerView()
                     .environmentObject(store)
+                    .environmentObject(router)
             }
             .sheet(isPresented: $showBox) {
                 MyBoxView()
                     .environmentObject(store)
+            }
+            .sheet(isPresented: $showAutoSelect) {
+                AutoSelectSheet(lastResult: $lastAutoResult)
+                    .environmentObject(store)
+                    .environmentObject(netService)
+            }
+            .sheet(item: $equipInspectSlot) { selection in
+                EquipmentSlotSheet(slot: selection.id)
+                    .environmentObject(store)
+                    .environmentObject(netService)
+            }
+            .onAppear { consumePendingAutoBuild() }
+            .onChange(of: router.pendingAutoBuildFromBox) { pending in
+                if pending { consumePendingAutoBuild() }
+            }
+            .onChange(of: showScanner) { open in
+                if !open { consumePendingAutoBuild() }
             }
             .confirmationDialog(slotDialogTitle, isPresented: Binding(
                 get: { actionSlot != nil },
@@ -141,6 +168,81 @@ struct TeamBuilderView: View {
         guard let slot = actionSlot?.id else { return "" }
         if let c = members[slot] { return c.name }
         return "Slot \(slot + 1)"
+    }
+
+    private var autoSelectBar: some View {
+        VStack(spacing: 8) {
+            Button {
+                showAutoSelect = true
+            } label: {
+                Label("Sélection auto", systemImage: "wand.and.stars")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+
+            Button {
+                runAutoEquip()
+            } label: {
+                Label("Équipements auto", systemImage: "shield.lefthalf.filled")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(members.compactMap { $0 }.isEmpty)
+        }
+        .dblCard()
+    }
+
+    private func autoBreakdownCard(_ result: AutoBuildResult) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Dernière sélection auto").font(.headline)
+            ForEach(result.notes, id: \.self) { note in
+                Text("• " + note).font(.caption)
+            }
+            if !result.equipNotes.isEmpty {
+                Text("Équipements").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                ForEach(result.equipNotes, id: \.self) { note in
+                    Text("• " + note).font(.caption2).foregroundColor(.secondary)
+                }
+            }
+        }
+        .dblCard()
+    }
+
+    private func consumePendingAutoBuild() {
+        guard router.pendingAutoBuildFromBox else { return }
+        router.pendingAutoBuildFromBox = false
+        let request = AutoBuildRequest(mode: .bestTeam,
+                                       preferBox: true,
+                                       includeEquipment: true,
+                                       coreOnlyEquipment: false,
+                                       anchorID: nil,
+                                       tag: nil)
+        if let result = AutoBuilder.build(request: request, store: store, cache: netService.cache) {
+            store.applyAutoBuild(result)
+            lastAutoResult = result
+        }
+        showAutoSelect = true
+    }
+
+    private func runAutoEquip() {
+        guard let packed = AutoBuilder.equipCurrentTeam(store: store, cache: netService.cache, coreOnly: autoEquipCoreOnly) else { return }
+        store.applySlotEquips(packed.equips)
+        autoEquipNotes = packed.notes
+        if var result = lastAutoResult {
+            result.equipNotes = packed.notes
+            lastAutoResult = result
+        } else {
+            lastAutoResult = AutoBuildResult(memberIds: team?.memberIds ?? [],
+                                             slotEquips: packed.equips,
+                                             notes: ["Équipements auto appliqués à l'équipe actuelle."],
+                                             usedBox: false,
+                                             fallbackNote: nil,
+                                             analysis: analysis,
+                                             equipNotes: packed.notes)
+        }
     }
 
     // MARK: Sélecteur d'équipe
@@ -220,7 +322,13 @@ struct TeamBuilderView: View {
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(0..<SavedTeam.slotCount, id: \.self) { slot in
-                    SlotCard(slot: slot, character: members[slot], owned: members[slot].map { store.isOwned($0.id) } ?? false)
+                    SlotCard(slot: slot,
+                             character: members[slot],
+                             owned: members[slot].map { store.isOwned($0.id) } ?? false,
+                             equipNames: equipNames(for: slot),
+                             onEquipTap: {
+                                 if members[slot] != nil { equipInspectSlot = SlotSelection(id: slot) }
+                             })
                         .onTapGesture {
                             if members[slot] == nil {
                                 pickerSlot = SlotSelection(id: slot)
@@ -318,44 +426,63 @@ struct TeamBuilderView: View {
         .dblCard()
     }
 
+    private func equipNames(for slot: Int) -> [String] {
+        store.equippedIDs(slot: slot).map { id in
+            guard !id.isEmpty else { return "—" }
+            return EquipmentCatalog.item(id: id, cache: netService.cache)?.name ?? id
+        }
+    }
+
     // MARK: Équipements compatibles
 
     private var equipmentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Équipements compatibles").font(.headline)
+                Text("Équipements").font(.headline)
                 Spacer()
+                Button("Équipements auto") { runAutoEquip() }
+                    .font(.caption.weight(.semibold))
+                    .disabled(members.compactMap { $0 }.isEmpty)
                 if netService.equipmentCount == 0 {
                     Button("Synchroniser") { showData = true }
                         .font(.caption.weight(.semibold))
                 }
             }
-            if netService.equipmentCount == 0 {
-                Text("Synchronise dblegends.net pour vérifier les conditions d'équipement (tags, élément, style).")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            } else {
-                ForEach(Array(members.enumerated()), id: \.offset) { pair in
-                    if let c = pair.element {
-                        let equips = EquipmentSynergy.compatibleEquipment(for: c, cache: netService.cache, limit: 12)
+            Text("Catalogue intégré disponible hors ligne. Synchronise dblegends.net pour ajouter les objets du site.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            Toggle("Équiper seulement le combat", isOn: $autoEquipCoreOnly)
+                .font(.caption)
+            if !autoEquipNotes.isEmpty {
+                ForEach(autoEquipNotes, id: \.self) { note in
+                    Text(note).font(.caption2).foregroundColor(.secondary)
+                }
+            }
+            ForEach(Array(members.enumerated()), id: \.offset) { pair in
+                if let c = pair.element {
+                    Button {
+                        equipInspectSlot = SlotSelection(id: pair.offset)
+                    } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(pair.offset == 0 ? "👑 " : "")\(c.name)")
                                 .font(.caption.weight(.semibold))
-                            if equips.isEmpty {
-                                Text("Aucun équipement compatible trouvé.")
-                                    .font(.caption2).foregroundColor(.secondary)
-                            } else {
-                                Text(equips.map { $0.name }.joined(separator: " · "))
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(3)
-                            }
+                                .foregroundColor(.white)
+                            Text(equipNames(for: pair.offset).joined(separator: " · "))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .lineLimit(3)
                         }
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 10).fill(DBLTheme.cardAlt))
                     }
+                    .buttonStyle(.plain)
                 }
+            }
+            if netService.equipmentCount == 0 {
+                Text("Les conditions avancées du site seront plus précises après synchronisation.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
             }
         }
         .dblCard()
@@ -368,6 +495,8 @@ struct SlotCard: View {
     let slot: Int
     let character: DBLCharacter?
     let owned: Bool
+    var equipNames: [String] = []
+    var onEquipTap: (() -> Void)? = nil
 
     private var isLeader: Bool { slot == 0 }
 
@@ -428,6 +557,22 @@ struct SlotCard: View {
                     .foregroundColor(.secondary)
                     .frame(minHeight: 44)
                 Text(" ").font(.system(size: 9))
+            }
+            if character != nil {
+                Button {
+                    onEquipTap?()
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(Array(equipNames.enumerated()), id: \.offset) { pair in
+                            Text(pair.element)
+                                .font(.system(size: 8))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(8)

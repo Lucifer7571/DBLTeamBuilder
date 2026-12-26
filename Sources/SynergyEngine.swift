@@ -225,14 +225,21 @@ enum SynergyEngine {
         // 5) Équipe complète (5 pts) + Leader défini (5 pts)
         let fullScore = Double(count) / Double(SavedTeam.slotCount) * 5.0
         let leaderScore = leader != nil ? 5.0 : 0.0
+        // 6) Présence d'unités sommet LEGEND (LR) / ULTRA, LR prioritaire en Leader / Core.
+        let topTier = members.filter { $0.rarity.isTopTier }.count
+        let legendCount = members.filter { $0.rarity == .legend }.count
+        let rarityScore = min(5.0, Double(topTier) * 1.2 + Double(legendCount) * 0.8)
 
-        let rawScore = bonusScore + colorScore + tagScore + hpScore + fullScore + leaderScore
+        let rawScore = bonusScore + colorScore + tagScore + hpScore + fullScore + leaderScore + rarityScore
         let score = max(0, min(100, Int(rawScore.rounded())))
 
         // --- Conseils ---
         var tips: [String] = []
         if leader != nil {
             tips.append("Le Leader partage sa Capacité Z à toute l'équipe, et reçoit celles de tous ses coéquipiers.")
+            if leader?.rarity == .legend {
+                tips.append("Leader LEGEND (LR) : unité sommet, prioritaire pour le slot 1 avec les ULTRA.")
+            }
         } else {
             tips.append("Aucun Leader : place un personnage dans le slot 1 pour profiter de la règle du Leader.")
         }
