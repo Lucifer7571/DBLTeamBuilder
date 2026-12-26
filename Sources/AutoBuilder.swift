@@ -421,7 +421,7 @@ enum AutoBuilder {
         let six = Array(ordered.prefix(SavedTeam.slotCount))
         let tag = forcedTag ?? locked?.tags.first ?? six[1].tags.first ?? "Core"
         let leader = six.max { leaderFitness($0, coreTag: tag) < leaderFitness($1, coreTag: tag) } ?? six[0]
-        var rest = six.filter { $0.id != leader.id }
+        let rest = six.filter { $0.id != leader.id }
         let core = Array(rest.prefix(2))
         let bench = Array(rest.suffix(3))
         guard core.count == 2, bench.count == 3 else { return nil }

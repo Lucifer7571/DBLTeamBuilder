@@ -52,17 +52,6 @@ final class PortraitCache {
     }
 }
 
-enum DBLegendsImages {
-    static let origin = "https://dblegends.net"
-
-    static func absolute(_ path: String?) -> String? {
-        guard let path = path, !path.isEmpty else { return nil }
-        if path.hasPrefix("http") { return path }
-        if path.hasPrefix("/") { return origin + path }
-        return origin + "/" + path
-    }
-}
-
 // MARK: - Portrait personnage
 
 struct CharacterPortraitView: View {
